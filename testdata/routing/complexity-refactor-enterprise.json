@@ -13,8 +13,8 @@
     "claude-fable-5-2@medium",
     "claude-fable-5-2@high",
     "claude-sonnet-5-5@high",
-    "gpt-6.2-astra@high",
-    "gpt-6.2-astra@xhigh",
+    "gpt-6.3-astra@high",
+    "gpt-6.3-astra@xhigh",
     "gpt-6.2-sol@high",
     "gpt-6.2-sol@xhigh"
   ]

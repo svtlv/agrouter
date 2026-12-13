@@ -305,17 +305,18 @@ bytes_per_token = 3
 # source      = https://platform.claude.com/docs/en/build-with-claude/effort
 
 # Codex models: the latest generation (GPT-6) only. Efforts come from what the Codex CLI advertises
-# (~/.codex/models_cache.json, client 0.169.0). The app-server model list has no short aliases.
+# (~/.codex/models_cache.json, client 0.177.4). The app-server model list has no short aliases.
+# Astra also advertises "persistent"; it is left out because it is an open-ended mode, not a reasoning depth.
 # Sources: https://developers.openai.com/api/docs/models/<id> and https://learn.chatgpt.com/docs/models
 
-# [model.gpt-6.2-astra]
+# [model.gpt-6.3-astra]
 # enabled     = true
 # cli         = codex
-# name        = gpt-6.2-astra
+# name        = gpt-6.3-astra
 # aliases     =
 # efforts     = low, medium, high, xhigh, max, ultra
-# description = Frontier intelligence for the most demanding end-to-end reasoning, coding, computer use, research and documents, where quality and judgment dominate. Input USD 8 / output USD 40 per million tokens.
-# source      = https://developers.openai.com/api/docs/models/gpt-6.2-astra
+# description = Flagship model for the hardest projects: complex coding, visual design and research, where quality and judgment dominate. Input USD 8 / output USD 40 per million tokens.
+# source      = https://developers.openai.com/api/docs/models/gpt-6.3-astra
 
 # [model.gpt-6.2-sol]
 # enabled     = true
