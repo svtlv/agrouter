@@ -6,25 +6,25 @@ cask "agrouter" do
     end
   end
 
-  version "1.0.2"
+  version "1.0.3"
 
   on_macos do
     on_arm do
-      sha256 "a662c25de4d7c1a680a0bf90c09e2817ca3483c696d89f1a41ba6556a4de220d"
+      sha256 "ed5a48b416532212779fb292599efaf5bf345f501e2a0550b33bc17485885a80"
       url "https://github.com/svtlv/agrouter/releases/download/v#{version}/agrouter_#{version}_darwin_arm64.tar.gz"
     end
     on_intel do
-      sha256 "ab5adefa1905c09e45136a50cae6d6b3eec81be73e4067595efceb6a4261f11c"
+      sha256 "77cfa50fc7eeeda0652ed847ea603318fb51915349d7cd5682ebe18f79b2f779"
       url "https://github.com/svtlv/agrouter/releases/download/v#{version}/agrouter_#{version}_darwin_amd64.tar.gz"
     end
   end
   on_linux do
     on_arm do
-      sha256 "cce6424df5144b0494d48524b83c3c5b37582fc57e6978949620ceb66cbb659b"
+      sha256 "a34a656668cb99e9fefd9703abe5821e7c1c05810d26e37e8da3761167986fe7"
       url "https://github.com/svtlv/agrouter/releases/download/v#{version}/agrouter_#{version}_linux_arm64.tar.gz"
     end
     on_intel do
-      sha256 "8bf3ce67712c09a24c23065c080bffed5e17d26ccebed2a53d93f18278c96821"
+      sha256 "2244d1bbba54defcfaba222cadd55898ee1a5ea8173d9214f41b88367a58d5e1"
       url "https://github.com/svtlv/agrouter/releases/download/v#{version}/agrouter_#{version}_linux_amd64.tar.gz"
     end
   end
