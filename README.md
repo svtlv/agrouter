@@ -135,6 +135,31 @@ export AGROUTER_CLASSIFIER_API_KEY=...
 
 The key comes from `--api-key`, then `AGROUTER_CLASSIFIER_API_KEY`, then `api_key` in the selected provider's section of the config. Prefer the environment variable or the global config with user-only permissions: a command-line flag shows up in process listings, and a local `.agrouter/config` is easy to commit. The key is never printed and never reaches the child.
 
+## Plugin (Claude Code and Codex)
+
+The `plugin/` directory holds an agrouter plugin for Claude Code and Codex. Each host reads its own manifest and its own marketplace file in this repository.
+
+In Claude Code, add the marketplace from a local clone first, then install the plugin:
+
+```text
+/plugin marketplace add <path to a local clone>
+/plugin install agrouter@svtlv-agrouter
+```
+
+In Codex, add the same clone with the plugin command:
+
+```sh
+codex plugin marketplace add <path to a local clone>
+```
+
+The `svtlv/agrouter` form needs the repository to be public:
+
+```text
+/plugin marketplace add svtlv/agrouter
+```
+
+The plugin is not part of the release archives or packages. It does not install the `agrouter` executable; see [Install](#install). The two skills in the plugin are placeholders and give no guidance yet.
+
 ## Usage
 
 ```
