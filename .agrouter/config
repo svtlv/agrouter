@@ -72,7 +72,7 @@ classifier_provider = typesafe
 
 # TypeSafe's Jev, the default provider.
 [classifier.typesafe]
-url     = https://api.typesafe.ai/v1/systemone
+# url     = https://api.typesafe.ai/v1/systemone
 # bearer key for the endpoint. Empty = no key. Prefer the env var or the global config.
 # api_key =
 # pin a versioned id (e.g. jev-1.13.0) to keep routing stable across releases
@@ -107,7 +107,7 @@ long_context    = true
 # or bytes_per_token if needed. a large request takes longer: raise [agrouter] timeout too, starting
 # with 120s.
 [classifier.openai]
-url             = https://api.openai.com/v1/decisions
+# url             = https://api.openai.com/v1/decisions
 # bearer key for the endpoint. Empty = no key. Prefer the env var or the global config.
 # api_key         =
 model           = gpt-6-luna
