@@ -169,7 +169,7 @@ The plan of each story settles the questions of its rows and records the answer.
 | 4 | 2 | Is the plugin directory `plugin/` or `skills/` at the root? | `plugin/`, to keep Go and skill files apart. |
 | 5 | 2 | Does the plugin version follow the release tag? | No automatic link yet; the check test only requires both manifests to agree. |
 | 6 | 3 | Should the skills read facts from the README or from `agrouter --help`? | Settled in Story 3: help for flags, README for policy text; both through references. The check test verifies each named flag against `--help` and each README anchor. |
-| 7 | 4 | Does the skill run the installer itself or print the command? | Run it only after the user agrees, and print the command first. |
+| 7 | 4 | Does the skill run the installer itself or print the command? | Settled in Story 4: print the command first, run it only after the user agrees. |
 | 8 | 5 | What are the final flag name and JSON field names of `--print-config`? | `--print-config`; fields as listed in Story 5; the plan documents them in the README. |
 | 9 | 1 | What does the real Ultra `get_usage` reply look like (is `rate_limits` null with `rate_limits_available` true)? | Unknown. A manual prompt-free read on an Ultra account may answer it later. It does not gate any story; until then that shape is `not_reported`. |
 
