@@ -149,9 +149,7 @@ func (a *app) run(argv []string) int {
 		return exitOK
 	}
 	if cmd.printConfig {
-		// placeholder until the config JSON is built
-		fmt.Fprintln(a.stdout, "{}")
-		return exitOK
+		return a.printConfig(cmd.req)
 	}
 	req := cmd.req
 	a.debug = newDebugLog(a.getenv(envDebug), a.stderr)
@@ -268,19 +266,32 @@ func (a *app) startLog(mirror *consoleLog, logDir string) {
 	mirror.start(filepath.Join(dir, logFileName))
 }
 
+// loadConfig resolves the config paths and loads the merged config. With install it first writes the
+// default global config when none exists; --print-config passes false, because it is read-only. It
+// returns the global and local paths with the config. Every error after the paths are known is a config error.
+func (a *app) loadConfig(install bool) (cfg *config.Config, global, local string, err error) {
+	global, local, err = config.DefaultPaths(a.workDir)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("config: %w", err)
+	}
+	if install {
+		if err = config.InstallDefaults(global, a.embedded); err != nil {
+			return nil, "", "", configError{err}
+		}
+	}
+	cfg, err = config.Load(config.Sources{Embedded: a.embedded, GlobalPath: global, LocalPath: local})
+	if err != nil {
+		return nil, "", "", configError{err}
+	}
+	return cfg, global, local, nil
+}
+
 // setup loads and validates the config, derives the catalog and builds the router with the resolved
 // classifier key. Every error is a config error.
 func (a *app) setup(req *args.Request) (*config.Config, *catalog.Catalog, *router.Router, error) {
-	global, local, err := config.DefaultPaths(a.workDir)
+	cfg, _, _, err := a.loadConfig(true)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("config: %w", err)
-	}
-	if err = config.InstallDefaults(global, a.embedded); err != nil {
-		return nil, nil, nil, configError{err}
-	}
-	cfg, err := config.Load(config.Sources{Embedded: a.embedded, GlobalPath: global, LocalPath: local})
-	if err != nil {
-		return nil, nil, nil, configError{err}
+		return nil, nil, nil, err
 	}
 	cat, err := catalog.Build(cfg)
 	if err != nil {

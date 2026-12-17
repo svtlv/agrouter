@@ -57,14 +57,14 @@ Add the flag `--print-config`. It works like `--version`: it prints one JSON obj
 - Create: `cmd/agrouter/printconfig.go`
 - Create: `cmd/agrouter/printconfig_test.go`
 
-- [ ] extract `loadConfig(install bool)` from `setup` (optional install of defaults, resolve paths, `config.Load`, wrapped in `configError`) so both paths share it; `setup` calls it with `install` true and keeps its behavior
-- [ ] `--print-config` calls `loadConfig(false)`: it must not call `config.InstallDefaults` and must write no file, because the flag is read-only. So the global `found` shows the real state of the file. Add a test that checks the global config folder stays empty after the flag runs
-- [ ] in `run`, replace the Task 1 placeholder: call `loadConfig(false)`, build the JSON, print it on stdout (indented, HTML escaping off), return 0; a config error goes through `a.fail` (exit 2). Print it before the debug log and mirror-log start, so it creates no log
-- [ ] build the structs from `cfg` only: `cfg.Agrouter`, `cfg.Classifier` (use `classifier.SupportsLongContext` for `long_context`), `cfg.CLIs` with `cfg.Models` filtered by CLI, and `cfg.DisabledCLIs` as `enabled:false`; compute `api_key_set` with `config.ResolveAPIKey` (from `cmd.req.APIKey`, the env var and config); compute `config_files` from `config.DefaultPaths` plus a stat
-- [ ] order of `clis`: `cfg.CLIs` holds only enabled CLIs and `cfg.DisabledCLIs` is a separate name list. So list the enabled CLIs first, in the config order of `cfg.CLIs`, and then the disabled CLIs in the order of `cfg.DisabledCLIs`. State this order in the README
-- [ ] use the constants `config.LayerGlobal` and `config.LayerLocal` for the `layer` values; add no new string literals for them
-- [ ] never read `cfg.Classifier.URL` or the key value into the output struct
-- [ ] table-driven tests with a synthetic catalog (use `madeUpConfig`/`syntheticCLIs` style fixtures, own `t.TempDir()` for config and work dirs):
+- [x] extract `loadConfig(install bool)` from `setup` (optional install of defaults, resolve paths, `config.Load`, wrapped in `configError`) so both paths share it; `setup` calls it with `install` true and keeps its behavior
+- [x] `--print-config` calls `loadConfig(false)`: it must not call `config.InstallDefaults` and must write no file, because the flag is read-only. So the global `found` shows the real state of the file. Add a test that checks the global config folder stays empty after the flag runs
+- [x] in `run`, replace the Task 1 placeholder: call `loadConfig(false)`, build the JSON, print it on stdout (indented, HTML escaping off), return 0; a config error goes through `a.fail` (exit 2). Print it before the debug log and mirror-log start, so it creates no log
+- [x] build the structs from `cfg` only: `cfg.Agrouter`, `cfg.Classifier` (use `classifier.SupportsLongContext` for `long_context`), `cfg.CLIs` with `cfg.Models` filtered by CLI, and `cfg.DisabledCLIs` as `enabled:false`; compute `api_key_set` with `config.ResolveAPIKey` (from `cmd.req.APIKey`, the env var and config); compute `config_files` from `config.DefaultPaths` plus a stat
+- [x] order of `clis`: `cfg.CLIs` holds only enabled CLIs and `cfg.DisabledCLIs` is a separate name list. So list the enabled CLIs first, in the config order of `cfg.CLIs`, and then the disabled CLIs in the order of `cfg.DisabledCLIs`. State this order in the README
+- [x] use the constants `config.LayerGlobal` and `config.LayerLocal` for the `layer` values; add no new string literals for them
+- [x] never read `cfg.Classifier.URL` or the key value into the output struct
+- [x] table-driven tests with a synthetic catalog (use `madeUpConfig`/`syntheticCLIs` style fixtures, own `t.TempDir()` for config and work dirs):
   - the output lists the synthetic CLIs, models, aliases and efforts
   - a disabled CLI shows `enabled:false`
   - no key gives `api_key_set` false; a key from config, env or `--api-key` gives true
@@ -76,7 +76,7 @@ Add the flag `--print-config`. It works like `--version`: it prints one JSON obj
   - the flag writes no file: the global config folder stays empty
   - found and not-found config files show correctly, for the global layer and for the local layer (the global one can be not-found because the flag installs nothing)
   - the flag with a prompt, `exec`, `--`, `-p`, `--doc` or `--cli` gives exit 2 and an empty stdout
-- [ ] run `make test`, `make lint` and `go test ./cmd/agrouter -run Guard` - must pass before task 3
+- [x] run `make test`, `make lint` and `go test ./cmd/agrouter -run Guard` - must pass before task 3
 
 ### Task 3: Verify acceptance criteria
 
