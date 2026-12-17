@@ -148,6 +148,11 @@ func (a *app) run(argv []string) int {
 		fmt.Fprintln(a.stdout, version())
 		return exitOK
 	}
+	if cmd.printConfig {
+		// placeholder until the config JSON is built
+		fmt.Fprintln(a.stdout, "{}")
+		return exitOK
+	}
 	req := cmd.req
 	a.debug = newDebugLog(a.getenv(envDebug), a.stderr)
 	if a.getenv(legacyCLIEnv) != "" {
