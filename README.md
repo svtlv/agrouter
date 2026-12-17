@@ -108,7 +108,7 @@ make -f WMakefile build
 
 Both makefiles name the executable `.bin/agrouter` on `master` and `.bin/agrouter.<branch>` on other branches, with `.exe` appended for Windows builds and filename-unsafe branch characters (including `/`) replaced by `-`. For example, branch `feature/example` produces `.bin/agrouter.feature-example.exe` on Windows; a detached HEAD uses `HEAD`. `WMakefile` also supports `test`, `lint`, `fmt`, `generate` and `eval-routing`.
 
-On the first routing invocation, agrouter creates `~/.config/agrouter/config` (or the directory selected by `AGROUTER_CONFIG_DIR`) as a commented template. Installing (Homebrew, an installer, a package, an archive or `go install`) only places the executable; `--help` and `--version` do not create config.
+On the first routing invocation, agrouter creates `~/.config/agrouter/config` (or the directory selected by `AGROUTER_CONFIG_DIR`) as a commented template. Installing (Homebrew, an installer, a package, an archive or `go install`) only places the executable; `--help`, `--version` and `--print-config` do not create config.
 
 Before routing, edit the global config, uncomment `[classifier.typesafe]` and `api_key`, and set the API key of your classifier (TypeSafe's, with the shipped defaults). Creating the template leaves the key empty:
 
@@ -135,6 +135,31 @@ export AGROUTER_CLASSIFIER_API_KEY=...
 
 The key comes from `--api-key`, then `AGROUTER_CLASSIFIER_API_KEY`, then `api_key` in the selected provider's section of the config. Prefer the environment variable or the global config with user-only permissions: a command-line flag shows up in process listings, and a local `.agrouter/config` is easy to commit. The key is never printed and never reaches the child.
 
+## Plugin (Claude Code and Codex)
+
+The `plugin/` directory holds an agrouter plugin for Claude Code and Codex. Each host reads its own manifest and its own marketplace file in this repository.
+
+In Claude Code, add the marketplace from a local clone first, then install the plugin:
+
+```text
+/plugin marketplace add <path to a local clone>
+/plugin install agrouter@svtlv-agrouter
+```
+
+In Codex, add the same clone with the plugin command:
+
+```sh
+codex plugin marketplace add <path to a local clone>
+```
+
+The `svtlv/agrouter` form needs the repository to be public:
+
+```text
+/plugin marketplace add svtlv/agrouter
+```
+
+The plugin is not part of the release archives or packages. It does not install the `agrouter` executable; see [Install](#install). The `agrouter` skill explains decision mode, exec mode, staged routing, readiness checks and exit codes, and it shows your configured routing. It first checks the install, and it starts the `agrouter-setup` skill when agrouter is missing or has no classifier key, or when you ask to install, update or reconfigure it. When agrouter is installed and configured, the skill starts no setup unless you want to reconfigure. It compares its version with the latest GitHub release and suggests an update only when a newer one exists. The `agrouter-setup` skill installs or updates agrouter after you agree to each command, writes non-secret keys to `.agrouter/config` after it shows a diff, and never takes the classifier key in the chat. It writes only the provider, the policies, the classifier model and request size keys, and `enabled` on CLIs and models. It never writes the classifier url or key, and it never adds or renames a catalog entry. Its last step is an optional decision check that sends one classifier request, only after you agree.
+
 ## Usage
 
 ```
@@ -155,6 +180,7 @@ The prompt can come from four sources, in any combination: `-p TEXT`, the one po
 | `--verbose` | full agrouter decision details; never affects routing. Before `--` it is agrouter's only; after `--` it is the child's own option |
 | `--api-key=KEY` | the API key of the selected classifier provider; an empty value clears it. In exec, a child's own `--api-key` goes after `--` |
 | `-- native args...` | exec only: passed to the child unchanged, in order, including empty tokens, repeats and later `--`. The CLI's own model and effort flags, as its `model_args`/`effort_args` templates spell them, fix those fields and can imply the CLI; agrouter generates only the fields they leave unset (see [Invocation descriptors](#invocation-descriptors)) |
+| `--print-config` | print the merged config as one JSON object and exit (see [Print the config](#print-the-config)); it takes no prompt, `exec`, `--`, `--cli`, `--doc` or `--prompt-file` |
 | `--help`, `--version` | print help or the version and exit |
 
 Whenever stdin is not a terminal, agrouter reads it to EOF within `[agrouter] timeout` before routing. A script that passes the prompt only as an argument or a file should close stdin or redirect it from `/dev/null`; an inherited pipe that stays open uses up the timeout, and the classifier cannot decide.
@@ -361,7 +387,7 @@ The `<reason>` in these lines, and the reasons in the selection line's `readines
 | `delegated_model_unverified` | unknown | no model is set and some model has its own quota block |
 | `quota_scope_unmatched` | unknown | a model's own quota block names no catalog model, alias or section; add the label as an alias to place it |
 | `model_uncataloged` | unknown | the child's verified default is not in the catalog and some catalog model has its own quota block; add the default as an alias to place it |
-| `evidence_invalid` | unknown | evidence with a status or window the evaluation does not know |
+| `evidence_invalid` | unknown | evidence with a status or window the evaluation does not know, or two sources that give one window different statuses |
 
 **Note:** a block stops exec; an unknown is one warning under `unknown = allow` and exit `2` under `unknown = block`. `not_subscription` (API-key or other-provider auth) needs no quota windows and is neither.
 
@@ -412,6 +438,51 @@ Every line agrouter itself writes to stderr (warnings, errors, the `agrouter: se
 The console output is unchanged. The child's stdout and stderr and agrouter's own stdout (decision JSON) are never copied. The log is append-only and never rotated or trimmed. Invocations that fail before the config loads (usage and config errors) write nothing, since `log_dir` is not known yet. A log failure prints one `agrouter: warning: log: ...` line and changes neither the output nor the exit code.
 
 With the default directory, agrouter keeps the log out of git the way Ralphex does for its own logs: it makes `.agrouter/.gitignore` end with the rules `.gitignore` and `logs/`, so `.agrouter/config` stays trackable. A custom `log_dir` is yours to manage: agrouter creates the directory but writes no ignore file for it. A symlinked `.agrouter`, `.agrouter/.gitignore`, `.agrouter/logs` or log file is refused with a warning, so a cloned repository cannot redirect these writes.
+
+### Print the config
+
+`agrouter --print-config` prints the merged config as one JSON object on stdout and exits `0`, like `--version`. It needs no key, sends no classifier request, runs no probe and starts no child. It is read-only: it creates no config file and no log. Use it to see which CLIs, models and efforts agrouter knows. Only `--api-key` can go with it, because it changes `api_key_set`; `--verbose` has no effect. A prompt, `exec`, `--`, `-p`/`--print`, `--prompt-file`, `--doc` or `--cli` is exit `2`.
+
+```json
+{
+  "classifier_provider": "example",
+  "timeout": "10s",
+  "routing_policy": "...",
+  "complexity_policy": "...",
+  "log_dir": ".agrouter/logs",
+  "classifier": {
+    "model": "example-model",
+    "request_tokens": 100000,
+    "bytes_per_token": 3.5,
+    "long_context": false
+  },
+  "api_key_set": true,
+  "clis": [
+    {
+      "name": "alpha",
+      "enabled": true,
+      "models": [
+        {"name": "alpha-large", "aliases": ["large"], "efforts": ["low", "high"]}
+      ]
+    },
+    {"name": "beta", "enabled": false, "models": []}
+  ],
+  "config_files": [
+    {"layer": "global", "path": "/home/me/.config/agrouter/config", "found": true},
+    {"layer": "local", "path": ".agrouter/config", "found": false}
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `classifier_provider` | the selected provider |
+| `timeout` | `[agrouter] timeout` as a duration string |
+| `routing_policy`, `complexity_policy`, `log_dir` | the merged `[agrouter]` values |
+| `classifier` | the selected section's `model`, `request_tokens` and `bytes_per_token`; `long_context` only where the provider supports it. It has no `url` and no `api_key` |
+| `api_key_set` | `true` when the key resolves non-empty through the normal order: `--api-key`, `AGROUTER_CLASSIFIER_API_KEY`, then config. The key itself is never printed |
+| `clis` | enabled CLIs first, in config order, then disabled CLIs in section order. Each has `name`, `enabled` and `models` (`name`, `aliases`, `efforts`); a disabled CLI has `enabled` `false` and an empty `models` array |
+| `config_files` | the `global` and `local` config files with `path` and `found`; the embedded layer has no file. Because the flag installs nothing, the global file can be not found |
 
 ## Configuration
 
@@ -596,7 +667,7 @@ description = The example CLI's large model.
 }
 ```
 
-**Note:** `status` is `available`, `unavailable`, `unknown` or `not_applicable` (for example quota under API-key auth). `window` is `five_hour` or `weekly`; `models` scopes a window to some models (matched against model names, sections and aliases, ignoring case); `reason` is an optional lowercase code. `defaults` are what the child would use without selection flags; leave a value `null` when unknown. Output that does not match this schema, extra fields included, is unknown (`probe_malformed`).
+**Note:** `status` is `available`, `unavailable`, `unknown` or `not_applicable`. A quota entry with `not_applicable` and a `window` verifies that window only: the other window still needs its own evidence. A quota entry with `not_applicable` and no `window` means the whole quota does not apply (for example quota under API-key auth). `window` is `five_hour` or `weekly`; `models` scopes a window to some models (matched against model names, sections and aliases, ignoring case); `reason` is an optional lowercase code. `defaults` are what the child would use without selection flags; leave a value `null` when unknown. Output that does not match this schema, extra fields included, is unknown (`probe_malformed`).
 
 Limitations:
 
@@ -616,6 +687,19 @@ printf '%s\n' \
 ```
 
 Each request gets one `control_response` line with the same `request_id`; the second holds the subscription windows.
+
+How agrouter reads that reply. Only one shape was measured: a Max plan reply with `five_hour` null, `seven_day` set and a `limits` array. agrouter makes no claim about other plans. Every rule below applies to the reply fields, not to a plan name. Each case has its effect under `unknown = allow` and under `unknown = block`:
+
+| Reply | Result | `unknown = allow` | `unknown = block` |
+|---|---|---|---|
+| a window is null or absent and the other fixed window has a value | that window is `not_applicable` (empty reason, no table row above); the other window gives the verdict | no warning when the other window is verified | same: no exit `2` |
+| a fixed window is null or absent, and `limits` has a matching entry (`weekly_all` for the weekly window, `weekly_scoped` for a model-scoped weekly window) | `limits` fills the gap | the filled window counts as evidence | same |
+| a fixed window and `limits` describe the same window with different statuses | that window is unknown, reason `evidence_invalid` | one warning, the run continues | exit `2`, `availability unverified` |
+| a `limits` entry of another `kind`, or a scoped entry with no `display_name` | ignored: it makes no evidence and changes no verdict | no effect | no effect |
+| no readable window (both fixed windows null or absent and no mapped `limits` entry, or `rate_limits` null) | unknown, reason `not_reported` | one warning, the run continues | exit `2`, `availability unverified` |
+| both fixed windows null and only `limits` gives the weekly window | the weekly window comes from `limits`; the five-hour window stays unknown, reason `not_reported` | one warning, the run continues | exit `2`, `availability unverified` |
+
+**Note:** the fixed windows (`five_hour`, `seven_day`, `model_scoped`) are the main source. `limits` only fills a gap or cross-checks a window; it never counts a window twice. agrouter assumes each `limits` entry has `kind`, `group`, `utilization`, `resets_at` and, for scoped entries, `display_name`. Only `kind` and `group` were measured. An entry with no `utilization` is an unknown for its window. An entry that does not fit this shape, or a `limits` value that is not an array, is ignored. A used-up window blocks when both sources agree, or when `limits` is the only source for it; when the sources disagree, the window is unknown. A reply missing the `rate_limits_available`, `subscription_type` or `rate_limits` key is `probe_malformed`, not `not_reported`.
 
 ### Migrating from mapped arguments
 
@@ -743,8 +827,8 @@ An empty `review_model` falls back to `task_model` (Ralphex's rule), while `revi
 
 | Code | Meaning |
 |---|---|
-| `0` | decision printed, or `--help`/`--version` |
-| `2` | agrouter error before any child starts: unknown flag (including `--model`/`-m`/`--effort`, which are not agrouter options, and the removed `--permission-mode`, `--dangerously-*`, `--output-format`, `--sandbox` and `-c`), second positional, second `-p`/`--prompt`/`--print` or `--prompt-file`, an unknown or disabled `--cli`, a disabled CLI as the exec operand, a `--cli` conflicting with the exec operand, `--` in decision mode, a command-line prompt after a second `--`, no prompt, a bad `--prompt-file` or `--doc` file, the timeout passing while the `--prompt-file` is read, config error, or the classifier cannot decide with more than one CLI left, in decision mode (which then also prints the decision JSON with `null` values and reasons) and in exec (which starts nothing) |
+| `0` | decision printed, or `--help`/`--version`/`--print-config` |
+| `2` | agrouter error before any child starts: `--print-config` with a prompt, `exec`, `--`, `-p`, `--prompt-file`, `--doc` or `--cli`, unknown flag (including `--model`/`-m`/`--effort`, which are not agrouter options, and the removed `--permission-mode`, `--dangerously-*`, `--output-format`, `--sandbox` and `-c`), second positional, second `-p`/`--prompt`/`--print` or `--prompt-file`, an unknown or disabled `--cli`, a disabled CLI as the exec operand, a `--cli` conflicting with the exec operand, `--` in decision mode, a command-line prompt after a second `--`, no prompt, a bad `--prompt-file` or `--doc` file, the timeout passing while the `--prompt-file` is read, config error, or the classifier cannot decide with more than one CLI left, in decision mode (which then also prints the decision JSON with `null` values and reasons) and in exec (which starts nothing) |
 | `2` | exec mode: availability unverified under `unknown = block` (`agrouter: <cli> availability unverified: <reason>`), before routing or, for a delegated model's default, after it |
 | `127` | exec mode: the chosen CLI could not be started; or before routing: its executable is missing, its authentication failed, or its subscription quota is exhausted (one quota line in the configured wording); or after routing: the child's verified default model is quota-blocked |
 | other | exec mode: the child's exit code (`128+signal` on Unix when it was killed) |
