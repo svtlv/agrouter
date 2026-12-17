@@ -107,11 +107,11 @@ Fix the Claude usage probe so a Max-shaped reply (five_hour null, seven_day set,
 
 ### Task 5: Verify acceptance criteria
 
-- [ ] run `make test`
-- [ ] run `make lint` (golangci-lint v2.14.0); also check `GOOS=linux` and `GOOS=darwin`, and run `golangci-lint run --build-tags=eval` (CLAUDE.md asks for it)
-- [ ] verify coverage of `pkg/readiness` stays at 80%+
-- [ ] confirm `cmd/agrouter/guard_test.go` still passes (no catalog names in production code)
-- [ ] confirm the old backlog file and its README line are gone
+- [x] run `make test`
+- [x] run `make lint` (golangci-lint v2.14.0); also check `GOOS=linux` and `GOOS=darwin`, and run `golangci-lint run --build-tags=eval` (CLAUDE.md asks for it)
+- [x] verify coverage of `pkg/readiness` stays at 80%+
+- [x] confirm `cmd/agrouter/guard_test.go` still passes (no catalog names in production code)
+- [x] confirm the old backlog file and its README line are gone
 
 ### Task 6: Update documentation
 
