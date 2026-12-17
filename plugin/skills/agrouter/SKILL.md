@@ -30,19 +30,19 @@ For flags, run `agrouter --help`. Do not copy flag tables from memory. For the f
 
 Routing picks the CLI first, then the model, then the effort level. A stage with one candidate is skipped. A pin from the user fixes its stage.
 
-Read [references/modes-and-routing.md](references/modes-and-routing.md) for the details. The policy text is in [the README](../../../README.md#staged-routing).
+Read [references/modes-and-routing.md](references/modes-and-routing.md) for the details. The policy text is in [the README](https://github.com/svtlv/agrouter/blob/master/README.md#staged-routing).
 
 ## Readiness
 
 Exec mode checks that the chosen CLI can run now. It checks before it sends any classifier request. Decision mode never runs these checks.
 
-Read [references/readiness-and-exit-codes.md](references/readiness-and-exit-codes.md). The policy text is in [the README](../../../README.md#exec-readiness).
+Read [references/readiness-and-exit-codes.md](references/readiness-and-exit-codes.md). The policy text is in [the README](https://github.com/svtlv/agrouter/blob/master/README.md#exec-readiness).
 
 ## Exit codes
 
 Exit `0` is success. Exit `2` is a usage, config or routing error. Exit `127` means a child cannot start or a readiness check blocked it. Other codes come from the child.
 
-Read [references/readiness-and-exit-codes.md](references/readiness-and-exit-codes.md). The full table is in [the README](../../../README.md#exit-codes).
+Read [references/readiness-and-exit-codes.md](references/readiness-and-exit-codes.md). The full table is in [the README](https://github.com/svtlv/agrouter/blob/master/README.md#exit-codes).
 
 ## Configured routing
 
@@ -64,10 +64,10 @@ Before you run it, tell the user:
 
 Follow these rules:
 
-- Never run exec mode unless the user asks for it.
+- Never run exec mode unless the user asks for it. Exec starts a real CLI that can change files and use quota, so confirm the prompt and the command with the user first.
 - Never ask for the key. Never print the key.
 - Show the decision JSON as it is, then explain it in plain words.
 
 ## Missing install
 
-When `agrouter` is not on the path, or `--print-config` shows no config, stop. Send the user to the `agrouter-setup` skill. Do not try to install or configure agrouter in this skill.
+When `agrouter` is not on the path, or `--print-config` fails, stop. Do the same when every entry in `config_files` has `found` set to `false` and `api_key_set` is `false`. Send the user to the `agrouter-setup` skill. Do not try to install or configure agrouter in this skill.

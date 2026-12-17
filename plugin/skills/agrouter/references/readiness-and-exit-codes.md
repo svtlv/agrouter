@@ -35,6 +35,6 @@ An unknown is never reported as a quota block.
 
 ## More detail
 
-- [Exec readiness](../../../../README.md#exec-readiness)
-- [Availability checks](../../../../README.md#availability-checks)
-- [Exit codes](../../../../README.md#exit-codes)
+- [Exec readiness](https://github.com/svtlv/agrouter/blob/master/README.md#exec-readiness)
+- [Availability checks](https://github.com/svtlv/agrouter/blob/master/README.md#availability-checks)
+- [Exit codes](https://github.com/svtlv/agrouter/blob/master/README.md#exit-codes)

@@ -39,10 +39,10 @@ A stage with one candidate is skipped. The classifier is not asked. A value that
 
 ## Exec fallback
 
-When the classifier fails in exec, the child runs with its own defaults for the fields that are not chosen. agrouter prints a warning line and a selection line that names the fallback.
+When the classifier fails in exec and only one CLI is left, the child runs with its own defaults for the fields that are not chosen. With more than one CLI left, exec exits `2` and starts nothing. agrouter prints a warning line and a selection line that names the fallback.
 
 ## More detail
 
-- [Usage](../../../../README.md#usage)
-- [Staged routing](../../../../README.md#staged-routing)
-- [Exec fallback](../../../../README.md#exec-fallback)
+- [Usage](https://github.com/svtlv/agrouter/blob/master/README.md#usage)
+- [Staged routing](https://github.com/svtlv/agrouter/blob/master/README.md#staged-routing)
+- [Exec fallback](https://github.com/svtlv/agrouter/blob/master/README.md#exec-fallback)

@@ -31,4 +31,4 @@ Run `agrouter --print-config` to see what agrouter knows. It prints the merged c
 
 ## More detail
 
-- [Print the config](../../../../README.md#print-the-config)
+- [Print the config](https://github.com/svtlv/agrouter/blob/master/README.md#print-the-config)
