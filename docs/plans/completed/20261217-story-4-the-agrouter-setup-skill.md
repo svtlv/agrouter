@@ -107,12 +107,12 @@ The allowlist has no `url` and no `api_key`. Enabling or disabling a catalog ent
 
 ### Task 5: Verify acceptance criteria
 
-- [ ] run `make test`; confirm it passes and `cmd/agrouter` coverage stays at 80%+
-- [ ] run `make lint` (golangci-lint v2.14.0); also run lint with `GOOS=linux`, `GOOS=darwin` and `--build-tags=eval`, as CLAUDE.md asks
-- [ ] verify the plugin check test covers: valid front matter, the five required headings, no catalog name, no key-like text, every named flag in `--help`, README anchors, the allowlist block, the example config load over a synthetic base, no `api_key` line and no url line, key set equal to the allowlist
-- [ ] scripted smoke check: run `make build`; make a new folder with `mktemp -d` (variable `TMP_REPO`), copy `plugin/skills/agrouter-setup/references/example-config.ini` to `$TMP_REPO/.agrouter/config` and set `AGROUTER_CONFIG_DIR` to another new `mktemp -d` folder; the example names synthetic entries, so first confirm what `agrouter --print-config` does with them (a config error exit 2 for names outside the real catalog is expected and is not a defect of the skill; record the real result). If it exits `0`, check the output has no key value. Record the result in the progress file as the first pass of the manual check
-- [ ] verify the backlog file and its README line are gone
-- [ ] move this plan to `docs/plans/completed/`
+- [x] run `make test`; confirm it passes and `cmd/agrouter` coverage stays at 80%+
+- [x] run `make lint` (golangci-lint v2.14.0); also run lint with `GOOS=linux`, `GOOS=darwin` and `--build-tags=eval`, as CLAUDE.md asks
+- [x] verify the plugin check test covers: valid front matter, the five required headings, no catalog name, no key-like text, every named flag in `--help`, README anchors, the allowlist block, the example config load over a synthetic base, no `api_key` line and no url line, key set equal to the allowlist
+- [x] scripted smoke check: run `make build`; make a new folder with `mktemp -d` (variable `TMP_REPO`), copy `plugin/skills/agrouter-setup/references/example-config.ini` to `$TMP_REPO/.agrouter/config` and set `AGROUTER_CONFIG_DIR` to another new `mktemp -d` folder; the example names synthetic entries, so first confirm what `agrouter --print-config` does with them (a config error exit 2 for names outside the real catalog is expected and is not a defect of the skill; record the real result). If it exits `0`, check the output has no key value. Record the result in the progress file as the first pass of the manual check (result: exit 2 for synthetic names, as expected; recorded in the progress file)
+- [x] verify the backlog file and its README line are gone
+- [x] move this plan to `docs/plans/completed/`
 
 ## Post-Completion
 Manual check, not gating and not part of Done-when: run `agrouter-setup` in a clean `mktemp -d` repository in Claude Code and in Codex. Check that the written `.agrouter/config` is valid (`agrouter --print-config` exits `0`) and has no `api_key` line. Record the result in the plan progress file.
