@@ -17,6 +17,8 @@ Do this check first, before you ask the user anything. Run `agrouter --print-con
 - `--print-config` fails.
 - Every entry in `config_files` has `found` set to `false` and `api_key_set` is `false`.
 
+When none is true, agrouter is ready. Do not start setup and do not mention it. Go to the next section.
+
 When setup is needed, tell the user the reason in one sentence. Then start the `agrouter-setup` skill at once: load it by name, or read [its SKILL.md](../agrouter-setup/SKILL.md) and follow it. Do not only name it. That skill asks for a clear yes before each install command and each write.
 
 When setup ends, come back and continue with the request of the user. When the user does not want setup, offer only the choices below that work without it, such as choice 1. Do not install or configure agrouter with steps of your own.
