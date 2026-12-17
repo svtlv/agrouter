@@ -98,12 +98,12 @@ The allowlist has no `url` and no `api_key`. Enabling or disabling a catalog ent
 - Delete: `docs/backlog/ship-skill-for-agrouter-install-and-use.md`
 - Modify: `docs/backlog/README.md`, `README.md`, `CLAUDE.md`, `AGENTS.md`, `docs/designs/20261217-fix-the-claude-usage-probe-and-ship-an-agrouter-skill.md`, `cmd/agrouter/plugin_test.go`
 
-- [ ] remove the backlog file and its line in `docs/backlog/README.md`; keep the other item
-- [ ] `README.md` "Plugin" section: the marketplace commands for both hosts are already there; keep them. The main change is the sentence near line 161 that calls `agrouter-setup` a placeholder: replace it with text that says `agrouter-setup` installs agrouter with consent, writes non-secret keys to `.agrouter/config` after a diff and never takes the key in chat
-- [ ] `CLAUDE.md` and `AGENTS.md`: add one note: when the install scripts, archive names, the README "Install" section or the config keys change, update `plugin/skills/agrouter-setup` and its example config in the same change; extend the plugin check test sentence with the new checks (setup headings, the allowlist, the example config loading); run `diff CLAUDE.md AGENTS.md` and keep both files equal for these lines; if other drift shows, record it as a backlog file and line, and do not fix it
-- [ ] the epic: record the answer to open question 7 in table row 7 (settled: print the command first, run it only after the user agrees)
-- [ ] `TestPlugin_ReadmeInstallCommandNamesMarketplace` already checks `/plugin install`; extend it (do not add a duplicate) so it also requires `/plugin marketplace add` and `codex plugin marketplace add`, and add a test that the README no longer calls `agrouter-setup` a placeholder; add a test that the backlog file is gone and `docs/backlog/README.md` has no link to it
-- [ ] run project test suite - must pass before task 5
+- [x] remove the backlog file and its line in `docs/backlog/README.md`; keep the other item
+- [x] `README.md` "Plugin" section: the marketplace commands for both hosts are already there; keep them. The main change is the sentence near line 161 that calls `agrouter-setup` a placeholder: replace it with text that says `agrouter-setup` installs agrouter with consent, writes non-secret keys to `.agrouter/config` after a diff and never takes the key in chat
+- [x] `CLAUDE.md` and `AGENTS.md`: add one note: when the install scripts, archive names, the README "Install" section or the config keys change, update `plugin/skills/agrouter-setup` and its example config in the same change; extend the plugin check test sentence with the new checks (setup headings, the allowlist, the example config loading); run `diff CLAUDE.md AGENTS.md` and keep both files equal for these lines; if other drift shows, record it as a backlog file and line, and do not fix it
+- [x] the epic: record the answer to open question 7 in table row 7 (settled: print the command first, run it only after the user agrees)
+- [x] `TestPlugin_ReadmeInstallCommandNamesMarketplace` already checks `/plugin install`; extend it (do not add a duplicate) so it also requires `/plugin marketplace add` and `codex plugin marketplace add`, and add a test that the README no longer calls `agrouter-setup` a placeholder; add a test that the backlog file is gone and `docs/backlog/README.md` has no link to it
+- [x] run project test suite - must pass before task 5
 
 ### Task 5: Verify acceptance criteria
 

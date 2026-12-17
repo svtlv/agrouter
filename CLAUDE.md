@@ -20,7 +20,7 @@ plugin/                # agent plugin read by Claude Code and Codex: two manifes
 .agents/plugins/       # Codex marketplace file (`marketplace.json`) that points at `plugin/`
 ```
 
-The plugin check test (`cmd/agrouter/plugin_test.go`) guards the manifests, the marketplaces and the skill text. Plugin files hold no catalog names and no keys. It also checks the skill headings, each named flag against `--help`, each README anchor and each named skill folder. The plugin version has no link to the release tag.
+The plugin check test (`cmd/agrouter/plugin_test.go`) guards the manifests, the marketplaces and the skill text. Plugin files hold no catalog names and no keys. It also checks the skill headings, each named flag against `--help`, each README anchor and each named skill folder. For `agrouter-setup` it checks the setup headings, the `allowlist` block (no url and no key entry) and that the example config loads over a synthetic base with the same key set as the allowlist. The plugin version has no link to the release tag. When the install scripts, the archive names, the README "Install" section or the config keys change, update `plugin/skills/agrouter-setup` and its example config in the same change.
 
 Dependencies point one way: `classifier` <- `config` <- `catalog` <- `router` (`config` imports `classifier` only for provider names and capabilities: `Providers()`, `SupportsLongContext`); `config`, `catalog`, `runner` <- `readiness` (which never imports `router` or `classifier`); `prompt` depends on nothing internal; `cmd/agrouter` wires everything.
 

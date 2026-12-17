@@ -343,6 +343,26 @@ func TestPlugin_ReadmeInstallCommandNamesMarketplace(t *testing.T) {
 	readRepoJSON(t, claudeMarketPath, &market)
 	readme := string(readRepoFile(t, "README.md"))
 	assert.Contains(t, readme, "/plugin install "+manifest.Name+"@"+market.Name)
+	assert.Contains(t, readme, "/plugin marketplace add")
+	assert.Contains(t, readme, "codex plugin marketplace add")
+}
+
+func TestPlugin_ReadmeSetupSkillIsNotPlaceholder(t *testing.T) {
+	readme := strings.ToLower(string(readRepoFile(t, "README.md")))
+	assert.Contains(t, readme, "agrouter-setup")
+	for line := range strings.SplitSeq(readme, "\n") {
+		if strings.Contains(line, "agrouter-setup") {
+			assert.NotContains(t, line, "placeholder", "README still calls agrouter-setup a placeholder")
+		}
+	}
+}
+
+func TestPlugin_ShipSkillBacklogItemRemoved(t *testing.T) {
+	const item = "ship-skill-for-agrouter-install-and-use.md"
+	_, err := os.Stat(repoPath(filepath.Join("docs", "backlog", item)))
+	assert.True(t, os.IsNotExist(err), "backlog file must be gone: %v", err)
+	index := string(readRepoFile(t, "docs/backlog/README.md"))
+	assert.NotContains(t, index, item)
 }
 
 func TestPlugin_CatalogNameMatcher(t *testing.T) {

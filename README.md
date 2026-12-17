@@ -158,7 +158,7 @@ The `svtlv/agrouter` form needs the repository to be public:
 /plugin marketplace add svtlv/agrouter
 ```
 
-The plugin is not part of the release archives or packages. It does not install the `agrouter` executable; see [Install](#install). The `agrouter` skill explains decision mode, exec mode, staged routing, readiness checks and exit codes, and it shows your configured routing. The `agrouter-setup` skill is still a placeholder and gives no guidance yet.
+The plugin is not part of the release archives or packages. It does not install the `agrouter` executable; see [Install](#install). The `agrouter` skill explains decision mode, exec mode, staged routing, readiness checks and exit codes, and it shows your configured routing. The `agrouter-setup` skill installs agrouter after you agree to each command, writes non-secret keys to `.agrouter/config` after it shows a diff, and never takes the classifier key in the chat.
 
 ## Usage
 
