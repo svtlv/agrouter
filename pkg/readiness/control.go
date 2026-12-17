@@ -376,7 +376,8 @@ func fixedEvidence(rl *rateLimits, weekly *mappedLimit, quota func(Status, strin
 			if err := e.fromWindow(w.w.Utilization, w.w.ResetsAt, locked, overage); err != nil {
 				return nil, fmt.Errorf("%s: %w", w.name, err)
 			}
-			if fill && weekly.hasValue {
+			// an explicit lock is not cross-checked: limits cannot report one, so it would always disagree
+			if fill && weekly.hasValue && !locked {
 				e = crossCheck(e, weekly.evidence)
 			}
 		case fill:

@@ -456,6 +456,16 @@ func TestControl_MeasuredShapes(t *testing.T) {
 		assert.Equal(t, StatusAvailable, quota[1].Status)
 	})
 
+	// a lock on the fixed weekly window stays a denial: limits cannot report a lock, so it never conflicts
+	t.Run("locked_weekly_limits", func(t *testing.T) {
+		r, _ := controlRun(t, "locked_weekly_limits", "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusAvailable, quota[0].Status)
+		assert.Equal(t, StatusUnavailable, quota[1].Status)
+		assert.Equal(t, ReasonQuotaDenied, quota[1].Reason)
+	})
+
 	t.Run("limits_weekly_only", func(t *testing.T) {
 		r, _ := controlRun(t, "limits_weekly_only", "", nil)
 		quota := evidenceOf(r, DimensionQuota)
