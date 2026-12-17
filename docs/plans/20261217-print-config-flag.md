@@ -80,10 +80,10 @@ Add the flag `--print-config`. It works like `--version`: it prints one JSON obj
 
 ### Task 3: Verify acceptance criteria
 
-- [ ] run `make test`
-- [ ] run `make lint` (also `GOOS=linux` and `GOOS=darwin`, as CLAUDE.md says)
-- [ ] check coverage for `cmd/agrouter` stays at 80% or more
-- [ ] run `.bin/agrouter --print-config` once in a fresh `mktemp -d` work dir with `AGROUTER_CONFIG_DIR` set to another fresh `mktemp -d`, and check the output has no key and no url
+- [x] run `make test`
+- [x] run `make lint` (also `GOOS=linux` and `GOOS=darwin`, as CLAUDE.md says)
+- [x] check coverage for `cmd/agrouter` stays at 80% or more
+- [x] run `.bin/agrouter --print-config` once in a fresh `mktemp -d` work dir with `AGROUTER_CONFIG_DIR` set to another fresh `mktemp -d`, and check the output has no key and no url
 
 ### Task 4: Update documentation
 
