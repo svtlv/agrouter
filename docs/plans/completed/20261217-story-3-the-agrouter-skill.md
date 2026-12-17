@@ -83,11 +83,11 @@ Open question 6 (README or `--help`?): settled as "help for flags, README for po
 
 ### Task 5: Update documentation
 
-- [ ] `README.md` "Plugin" section: change "The two skills in the plugin are placeholders" to say that `agrouter` explains and shows configured routing, and that `agrouter-setup` is still a placeholder
-- [ ] `CLAUDE.md` and `AGENTS.md`: `AGENTS.md` is a separate full copy, so update both files; extend the plugin check test sentence (line 23 in each) with the new checks (headings, flags against `--help`, README anchors, skill names)
-- [ ] the two copies have drifted: the `pkg/readiness/` layout line in `AGENTS.md` lacks the `not_applicable` and `get_usage` text that `CLAUDE.md` has; copy the `CLAUDE.md` line into `AGENTS.md` now (one line, small, in scope); if other drift shows in `diff CLAUDE.md AGENTS.md`, record it as a file in `docs/backlog/` and add its line to `docs/backlog/README.md`
-- [ ] record the answer to open question 6 in the plan progress file and in the epic's open question table row 6 (Settled: help for flags, README for policy text, both through references)
-- [ ] move this plan to `docs/plans/completed/`
+- [x] `README.md` "Plugin" section: change "The two skills in the plugin are placeholders" to say that `agrouter` explains and shows configured routing, and that `agrouter-setup` is still a placeholder
+- [x] `CLAUDE.md` and `AGENTS.md`: `AGENTS.md` is a separate full copy, so update both files; extend the plugin check test sentence (line 23 in each) with the new checks (headings, flags against `--help`, README anchors, skill names)
+- [x] the two copies have drifted: the `pkg/readiness/` layout line in `AGENTS.md` lacks the `not_applicable` and `get_usage` text that `CLAUDE.md` has; copy the `CLAUDE.md` line into `AGENTS.md` now (one line, small, in scope); if other drift shows in `diff CLAUDE.md AGENTS.md`, record it as a file in `docs/backlog/` and add its line to `docs/backlog/README.md`
+- [x] record the answer to open question 6 in the plan progress file and in the epic's open question table row 6 (Settled: help for flags, README for policy text, both through references)
+- [x] move this plan to `docs/plans/completed/`
 
 ## Post-Completion
 Manual check, not gating and not part of Done-when: run the skill in Claude Code and in Codex, ask "what does exec do", and record the result in the plan progress file.
