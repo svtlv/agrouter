@@ -15,7 +15,7 @@ Allowlist (the skill states it, one `section.key` entry per line in a fenced blo
 The allowlist has no `url` and no `api_key`. Enabling or disabling a catalog entry is the only catalog change the skill makes.
 
 ## Context
-- Files involved: `plugin/skills/agrouter-setup/SKILL.md` (placeholder now), new `plugin/skills/agrouter-setup/references/*`, `cmd/agrouter/plugin_test.go`, `README.md` (the "Plugin" section says `agrouter-setup` is a placeholder), `CLAUDE.md` and `AGENTS.md` (full separate copies, update both), `docs/backlog/ship-skill-for-agrouter-install-and-use.md`, `docs/backlog/README.md`, the epic `docs/designs/20261217-fix-the-claude-usage-probe-and-ship-an-agrouter-skill.md` (row 7).
+- Files involved: `plugin/skills/agrouter-setup/SKILL.md` (placeholder now), new `plugin/skills/agrouter-setup/references/*`, `cmd/agrouter/plugin_test.go`, `README.md` (the "Plugin" section says `agrouter-setup` is a placeholder), `CLAUDE.md` and `AGENTS.md` (full separate copies, update both), `docs/backlog/ship-skill-for-agrouter-install-and-use.md`, `docs/backlog/README.md`, the epic `docs/designs/completed/20261217-fix-the-claude-usage-probe-and-ship-an-agrouter-skill.md` (row 7).
 - Related patterns: Story 3 helpers in `plugin_test.go` (`skillTexts`, `codeSpanFlags`, `helpListsFlag`, `readmeAnchors`, `namedSkills`, `requiredSkillHeadings`, `missingSkillSections`) are tied to the `agrouter` skill folder now. Task 1 generalizes them to every skill folder. `config.Load(config.Sources{Embedded, LocalPath})` loads a local layer over a base. `pkg/config/config_test.go` has a synthetic `baseConfig` fixture to copy in style (the test package differs, so write a small own copy).
 - `--print-config` JSON (README "Print the config"): `classifier_provider`, `timeout`, policies, `classifier`, `api_key_set`, `clis[].models[].efforts`, `config_files[]`.
 - Word rules for the writer (same as Story 3): `TestPlugin_NoCatalogNames` matches whole words, case-insensitively, including the CLI names, model aliases and the effort levels `low`, `medium`, `high`, `xhigh`, `max`, `ultra`. Do not use those words, even as prose. Use "strong", "small", "at most". Put a flag in backticks only when `--help` lists it.
@@ -96,7 +96,7 @@ The allowlist has no `url` and no `api_key`. Enabling or disabling a catalog ent
 
 **Files:**
 - Delete: `docs/backlog/ship-skill-for-agrouter-install-and-use.md`
-- Modify: `docs/backlog/README.md`, `README.md`, `CLAUDE.md`, `AGENTS.md`, `docs/designs/20261217-fix-the-claude-usage-probe-and-ship-an-agrouter-skill.md`, `cmd/agrouter/plugin_test.go`
+- Modify: `docs/backlog/README.md`, `README.md`, `CLAUDE.md`, `AGENTS.md`, `docs/designs/completed/20261217-fix-the-claude-usage-probe-and-ship-an-agrouter-skill.md`, `cmd/agrouter/plugin_test.go`
 
 - [x] remove the backlog file and its line in `docs/backlog/README.md`; keep the other item
 - [x] `README.md` "Plugin" section: the marketplace commands for both hosts are already there; keep them. The main change is the sentence near line 161 that calls `agrouter-setup` a placeholder: replace it with text that says `agrouter-setup` installs agrouter with consent, writes non-secret keys to `.agrouter/config` after a diff and never takes the key in chat

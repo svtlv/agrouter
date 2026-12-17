@@ -116,7 +116,7 @@ Fix the Claude usage probe so a Max-shaped reply (five_hour null, seven_day set,
 ### Task 6: Update documentation
 
 - [x] update CLAUDE.md unconditionally: the readiness text must say that `not_applicable` evidence with a window name verifies only that window and that only account-scope `not_applicable` evidence (no window name) skips the windows. CLAUDE.md has no such sentence today, so add it to the `pkg/readiness` layout line or to the readiness rule. Also state that the Claude `get_usage` reply reads `limits` as a gap filler and cross-check
-- [x] do not hand-edit the epic's Story 1 state row in `docs/designs/20261217-fix-the-claude-usage-probe-and-ship-an-agrouter-skill.md`: it is a row of the `<!-- autopilot:steps -->` table and the runner manages it. The settled answers to questions 1, 2, 3 and 9 stay recorded in this plan
+- [x] do not hand-edit the epic's Story 1 state row in `docs/designs/completed/20261217-fix-the-claude-usage-probe-and-ship-an-agrouter-skill.md`: it is a row of the `<!-- autopilot:steps -->` table and the runner manages it. The settled answers to questions 1, 2, 3 and 9 stay recorded in this plan
 
 ## Post-Completion
 - Manual, not gating: a prompt-free `get_usage` read on an Ultra account, and Pro, Team and Enterprise reads, to learn their real shapes. Do not commit account data.
