@@ -273,6 +273,11 @@ func (t *quotaTally) add(e Evidence, now time.Time) {
 	case StatusUnknown:
 		t.setUnknown(e.Reason)
 	case StatusNotApplicable:
+		if e.Window != "" {
+			// a window that does not apply is verified for that window only
+			t.verified[e.Window] = true
+			return
+		}
 		t.notApplicable = t.notApplicable || e.Scope.Account()
 	case StatusAvailable:
 		if e.Window != "" {

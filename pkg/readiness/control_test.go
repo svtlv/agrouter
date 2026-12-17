@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -74,6 +75,12 @@ func controlRun(t *testing.T, fixture, minVersion string, mutate func(*Checker, 
 	t.Helper()
 	path, err := filepath.Abs(filepath.Join("testdata", "control", fixture+".jsonl"))
 	require.NoError(t, err)
+	return controlRunPath(t, path, minVersion, mutate)
+}
+
+// controlRunPath is controlRun for a fixture at an absolute path.
+func controlRunPath(t *testing.T, path, minVersion string, mutate func(*Checker, *config.CLI)) (Report, []map[string]any) {
+	t.Helper()
 	record := filepath.Join(t.TempDir(), "requests.jsonl")
 	c := checker("control", helperFixture+"="+path, helperRecord+"="+record)
 	cli := helperCLI(config.Check{Name: "usage", Transport: config.TransportSDKControlUsage, MinVersion: minVersion})
@@ -167,6 +174,7 @@ func TestControl_Unknown(t *testing.T) {
 		{name: "unsupported version", fixture: "old_version", minVersion: "2.1.0", reason: ReasonVersionUnsupported},
 		{name: "version not reported", fixture: "no_version", minVersion: "2.1.0", reason: ReasonVersionUnsupported},
 		{name: "unknown shape", fixture: "unknown_shape", reason: ReasonProbeMalformed},
+		{name: "no availability marker", fixture: "no_windows_marker_missing", reason: ReasonProbeMalformed},
 		{name: "invalid window", fixture: "bad_window", reason: ReasonProbeMalformed},
 		{name: "throttled", fixture: "throttled", reason: ReasonProbeThrottled},
 		{name: "usage read error", fixture: "usage_error", reason: ReasonProbeFailed},
@@ -259,4 +267,220 @@ func TestCompareVersions(t *testing.T) {
 		assert.Equal(t, tt.ok, ok, tt.a)
 		assert.Equal(t, tt.cmp, cmp, "%s vs %s", tt.a, tt.b)
 	}
+}
+
+// usageFixture writes a control fixture whose get_usage reply holds rate_limits, into a new folder.
+func usageFixture(t *testing.T, rateLimits string) string {
+	t.Helper()
+	lines := []string{
+		`{"on":"initialize","reply":{"subtype":"success","response":{"models":[],"pid":1}}}`,
+		`{"on":"get_usage","reply":{"subtype":"success","response":{"subscription_type":"plan-a",` +
+			`"rate_limits_available":true,"rate_limits":` + rateLimits + `}}}`,
+		`{"on":"get_settings","reply":{"subtype":"success","response":{"applied":{"model":"m-2","effort":"e-1"}}}}`,
+	}
+	path := filepath.Join(t.TempDir(), "usage.jsonl")
+	require.NoError(t, os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600))
+	return path
+}
+
+// a reply with no readable window stays not_reported whatever the limits array holds
+func TestControl_NoReadableWindow(t *testing.T) {
+	const windows = `"five_hour":null,"seven_day":{"utilization":null,"resets_at":null}`
+	tests := []struct{ name, limits string }{
+		{"limits empty", `"limits":[],`},
+		{"limits absent", ``},
+		{"limits null", `"limits":null,`},
+		{"unmapped kind only", `"limits":[{"kind":"other","group":"x","utilization":50}],`},
+		{"scoped entry with no label", `"limits":[{"kind":"weekly_scoped","utilization":50,"display_name":"  "}],`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, _ := controlRunPath(t, usageFixture(t, `{`+tt.limits+windows+`}`), "", nil)
+			quota := evidenceOf(r, DimensionQuota)
+			require.Len(t, quota, 2)
+			for _, e := range quota {
+				assert.Equal(t, StatusUnknown, e.Status)
+				assert.Equal(t, ReasonNotReported, e.Reason)
+			}
+		})
+	}
+}
+
+// limits cross-checks a present fixed source by status and fills a scope the fixed source lacks
+func TestControl_LimitsMerge(t *testing.T) {
+	const fixed = `"five_hour":{"utilization":10},"seven_day":{"utilization":20}`
+	scoped := func(name string, u int) string {
+		return `{"display_name":"` + name + `","utilization":` + strconv.Itoa(u) + `}`
+	}
+	weekly := func(u int) string { return `{"kind":"weekly_all","utilization":` + strconv.Itoa(u) + `}` }
+	wantScoped := func(status Status, reason string, names ...string) Evidence {
+		return Evidence{Dimension: DimensionQuota, Status: status, Reason: reason, Check: "usage",
+			Scope: Scope{Models: names}, Window: WindowWeekly, ObservedAt: observed}
+	}
+	tests := []struct {
+		name  string
+		reply string
+		want  []Evidence // the quota evidence after the two fixed windows
+	}{
+		{"case-different label agrees: one entry",
+			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","utilization":40,"display_name":" m-1 "}]}`,
+			[]Evidence{wantScoped(StatusAvailable, "", "M-1")}},
+		{"case-different label conflicts",
+			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","utilization":100,"display_name":"m-1"}]}`,
+			[]Evidence{wantScoped(StatusUnknown, ReasonEvidenceInvalid, "M-1")}},
+		{"other label fills beside a non-empty model_scoped",
+			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","utilization":100,"display_name":"M-2"}]}`,
+			[]Evidence{wantScoped(StatusAvailable, "", "M-1"), wantScoped(StatusUnavailable, ReasonQuotaExhausted, "M-2")}},
+		{"entry with no utilization fills unknown",
+			`{` + fixed + `,"limits":[{"kind":"weekly_scoped","display_name":"M-2"}]}`,
+			[]Evidence{wantScoped(StatusUnknown, ReasonNotReported, "M-2")}},
+		{"entry with no utilization does not cross-check",
+			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","display_name":"M-1"}]}`,
+			[]Evidence{wantScoped(StatusAvailable, "", "M-1")}},
+		{"two entries for one scope conflict",
+			`{` + fixed + `,"limits":[{"kind":"weekly_scoped","utilization":10,"display_name":"M-2"},` +
+				`{"kind":"weekly_scoped","utilization":100,"display_name":"m-2"}]}`,
+			[]Evidence{wantScoped(StatusUnknown, ReasonEvidenceInvalid, "M-2")}},
+		{"scoped entry with no label is ignored",
+			`{` + fixed + `,"limits":[{"kind":"weekly_scoped","utilization":100,"display_name":" "}]}`, nil},
+		{"two weekly entries agree", `{` + fixed + `,"limits":[` + weekly(20) + `,` + weekly(30) + `]}`, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r, _ := controlRunPath(t, usageFixture(t, tt.reply), "", nil)
+			quota := evidenceOf(r, DimensionQuota)
+			require.Len(t, quota, 2+len(tt.want))
+			assert.Equal(t, tt.want, append([]Evidence(nil), quota[2:]...))
+			assert.Equal(t, StatusAvailable, quota[1].Status, "the fixed weekly stays one available entry")
+		})
+	}
+
+	t.Run("two weekly entries conflict", func(t *testing.T) {
+		r, _ := controlRunPath(t, usageFixture(t, `{`+fixed+`,"limits":[`+weekly(20)+`,`+weekly(100)+`]}`), "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusUnknown, quota[1].Status)
+		assert.Equal(t, ReasonEvidenceInvalid, quota[1].Reason)
+	})
+
+	t.Run("weekly from limits beside a null weekly with a set five_hour", func(t *testing.T) {
+		r, _ := controlRunPath(t, usageFixture(t, `{"five_hour":{"utilization":10},"seven_day":null,"limits":[`+weekly(100)+`]}`), "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusUnavailable, quota[1].Status, "the limits entry fills the null weekly window")
+	})
+
+	t.Run("null weekly beside a set five_hour is not applicable", func(t *testing.T) {
+		r, _ := controlRunPath(t, usageFixture(t, `{"five_hour":{"utilization":10},"seven_day":null}`), "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusNotApplicable, quota[1].Status)
+		assert.Equal(t, WindowWeekly, quota[1].Window)
+		assert.Empty(t, quota[1].Reason)
+	})
+
+	// limits is an assumed shape: an entry that does not fit is dropped, it never fails a reply
+	t.Run("a limits entry that does not fit is ignored", func(t *testing.T) {
+		for name, limits := range map[string]string{
+			"negative utilization":          `[` + weekly(-1) + `]`,
+			"utilization of the wrong type": `[{"kind":"weekly_all","utilization":"high"}]`,
+			"unmapped kind with odd fields": `[{"kind":"future_kind","utilization":"odd"}]`,
+			"non-object element":            `[1,"x"]`,
+			"limits is not an array":        `{"kind":"weekly_all","utilization":100}`,
+		} {
+			t.Run(name, func(t *testing.T) {
+				r, _ := controlRunPath(t, usageFixture(t, `{`+fixed+`,"limits":`+limits+`}`), "", nil)
+				quota := evidenceOf(r, DimensionQuota)
+				require.Len(t, quota, 2)
+				assert.Equal(t, StatusAvailable, quota[0].Status)
+				assert.Equal(t, StatusAvailable, quota[1].Status)
+			})
+		}
+	})
+
+	t.Run("a fixed weekly window and a different limits status are unknown and clear the reset", func(t *testing.T) {
+		reply := `{"five_hour":{"utilization":10},"seven_day":{"utilization":20,"resets_at":"2026-10-18T09:00:00Z"},` +
+			`"limits":[` + weekly(100) + `]}`
+		r, _ := controlRunPath(t, usageFixture(t, reply), "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusUnknown, quota[1].Status)
+		assert.Equal(t, ReasonEvidenceInvalid, quota[1].Reason)
+		assert.True(t, quota[1].ResetAt.IsZero())
+	})
+
+	t.Run("two entries for one window keep the one with a value", func(t *testing.T) {
+		for name, limits := range map[string]string{
+			"value first":  weekly(100) + `,{"kind":"weekly_all"}`,
+			"value second": `{"kind":"weekly_all"},` + weekly(100),
+		} {
+			t.Run(name, func(t *testing.T) {
+				r, _ := controlRunPath(t, usageFixture(t, `{"five_hour":null,"seven_day":null,"limits":[`+limits+`]}`), "", nil)
+				quota := evidenceOf(r, DimensionQuota)
+				require.Len(t, quota, 2)
+				assert.Equal(t, StatusUnavailable, quota[1].Status)
+			})
+		}
+		for name, limits := range map[string]string{
+			"value first":  `{"kind":"weekly_scoped","display_name":"M-2","utilization":100},{"kind":"weekly_scoped","display_name":"m-2"}`,
+			"value second": `{"kind":"weekly_scoped","display_name":"M-2"},{"kind":"weekly_scoped","display_name":"m-2","utilization":100}`,
+		} {
+			t.Run("scoped "+name, func(t *testing.T) {
+				r, _ := controlRunPath(t, usageFixture(t, `{`+fixed+`,"limits":[`+limits+`]}`), "", nil)
+				quota := evidenceOf(r, DimensionQuota)
+				require.Len(t, quota, 3)
+				assert.Equal(t, StatusUnavailable, quota[2].Status)
+			})
+		}
+	})
+}
+
+// the measured shapes keep their exact evidence, not only the absence of a warning
+func TestControl_MeasuredShapes(t *testing.T) {
+	notApplicable := Evidence{Dimension: DimensionQuota, Status: StatusNotApplicable, Check: "usage",
+		Window: WindowFiveHour, ObservedAt: observed}
+	t.Run("max_shape", func(t *testing.T) {
+		r, _ := controlRun(t, "max_shape", "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, notApplicable, quota[0])
+		assert.Equal(t, StatusAvailable, quota[1].Status)
+		assert.Equal(t, WindowWeekly, quota[1].Window)
+	})
+
+	t.Run("limits_unmapped_kind", func(t *testing.T) {
+		r, _ := controlRun(t, "limits_unmapped_kind", "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2, "an unmapped kind adds no evidence")
+		assert.Equal(t, StatusAvailable, quota[0].Status)
+		assert.Equal(t, StatusAvailable, quota[1].Status)
+	})
+
+	// a lock on the fixed weekly window stays a denial: limits cannot report a lock, so it never conflicts
+	t.Run("locked_weekly_limits", func(t *testing.T) {
+		r, _ := controlRun(t, "locked_weekly_limits", "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusAvailable, quota[0].Status)
+		assert.Equal(t, StatusUnavailable, quota[1].Status)
+		assert.Equal(t, ReasonQuotaDenied, quota[1].Reason)
+	})
+
+	t.Run("limits_weekly_only", func(t *testing.T) {
+		r, _ := controlRun(t, "limits_weekly_only", "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusUnknown, quota[0].Status)
+		assert.Equal(t, ReasonNotReported, quota[0].Reason)
+		assert.Equal(t, WindowFiveHour, quota[0].Window)
+		assert.Equal(t, StatusAvailable, quota[1].Status)
+	})
+
+	t.Run("scoped_limits", func(t *testing.T) {
+		r, _ := controlRun(t, "scoped_limits", "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 3)
+		assert.Equal(t, WindowWeekly, quota[2].Window)
+		assert.Len(t, quota[2].Scope.Models, 1)
+	})
 }

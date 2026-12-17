@@ -386,7 +386,7 @@ The `<reason>` in these lines, and the reasons in the selection line's `readines
 | `delegated_model_unverified` | unknown | no model is set and some model has its own quota block |
 | `quota_scope_unmatched` | unknown | a model's own quota block names no catalog model, alias or section; add the label as an alias to place it |
 | `model_uncataloged` | unknown | the child's verified default is not in the catalog and some catalog model has its own quota block; add the default as an alias to place it |
-| `evidence_invalid` | unknown | evidence with a status or window the evaluation does not know |
+| `evidence_invalid` | unknown | evidence with a status or window the evaluation does not know, or two sources that give one window different statuses |
 
 **Note:** a block stops exec; an unknown is one warning under `unknown = allow` and exit `2` under `unknown = block`. `not_subscription` (API-key or other-provider auth) needs no quota windows and is neither.
 
@@ -621,7 +621,7 @@ description = The example CLI's large model.
 }
 ```
 
-**Note:** `status` is `available`, `unavailable`, `unknown` or `not_applicable` (for example quota under API-key auth). `window` is `five_hour` or `weekly`; `models` scopes a window to some models (matched against model names, sections and aliases, ignoring case); `reason` is an optional lowercase code. `defaults` are what the child would use without selection flags; leave a value `null` when unknown. Output that does not match this schema, extra fields included, is unknown (`probe_malformed`).
+**Note:** `status` is `available`, `unavailable`, `unknown` or `not_applicable`. A quota entry with `not_applicable` and a `window` verifies that window only: the other window still needs its own evidence. A quota entry with `not_applicable` and no `window` means the whole quota does not apply (for example quota under API-key auth). `window` is `five_hour` or `weekly`; `models` scopes a window to some models (matched against model names, sections and aliases, ignoring case); `reason` is an optional lowercase code. `defaults` are what the child would use without selection flags; leave a value `null` when unknown. Output that does not match this schema, extra fields included, is unknown (`probe_malformed`).
 
 Limitations:
 
@@ -641,6 +641,19 @@ printf '%s\n' \
 ```
 
 Each request gets one `control_response` line with the same `request_id`; the second holds the subscription windows.
+
+How agrouter reads that reply. Only one shape was measured: a Max plan reply with `five_hour` null, `seven_day` set and a `limits` array. agrouter makes no claim about other plans. Every rule below applies to the reply fields, not to a plan name. Each case has its effect under `unknown = allow` and under `unknown = block`:
+
+| Reply | Result | `unknown = allow` | `unknown = block` |
+|---|---|---|---|
+| a window is null or absent and the other fixed window has a value | that window is `not_applicable` (empty reason, no table row above); the other window gives the verdict | no warning when the other window is verified | same: no exit `2` |
+| a fixed window is null or absent, and `limits` has a matching entry (`weekly_all` for the weekly window, `weekly_scoped` for a model-scoped weekly window) | `limits` fills the gap | the filled window counts as evidence | same |
+| a fixed window and `limits` describe the same window with different statuses | that window is unknown, reason `evidence_invalid` | one warning, the run continues | exit `2`, `availability unverified` |
+| a `limits` entry of another `kind`, or a scoped entry with no `display_name` | ignored: it makes no evidence and changes no verdict | no effect | no effect |
+| no readable window (both fixed windows null or absent and no mapped `limits` entry, or `rate_limits` null) | unknown, reason `not_reported` | one warning, the run continues | exit `2`, `availability unverified` |
+| both fixed windows null and only `limits` gives the weekly window | the weekly window comes from `limits`; the five-hour window stays unknown, reason `not_reported` | one warning, the run continues | exit `2`, `availability unverified` |
+
+**Note:** the fixed windows (`five_hour`, `seven_day`, `model_scoped`) are the main source. `limits` only fills a gap or cross-checks a window; it never counts a window twice. agrouter assumes each `limits` entry has `kind`, `group`, `utilization`, `resets_at` and, for scoped entries, `display_name`. Only `kind` and `group` were measured. An entry with no `utilization` is an unknown for its window. An entry that does not fit this shape, or a `limits` value that is not an array, is ignored. A used-up window blocks when both sources agree, or when `limits` is the only source for it; when the sources disagree, the window is unknown. A reply missing the `rate_limits_available`, `subscription_type` or `rate_limits` key is `probe_malformed`, not `not_reported`.
 
 ### Migrating from mapped arguments
 
