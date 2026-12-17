@@ -52,12 +52,12 @@ Open question 6 (README or `--help`?): settled as "help for flags, README for po
 - Create: `plugin/skills/agrouter/references/readiness-and-exit-codes.md`
 - Create: `plugin/skills/agrouter/references/configured-routing.md`
 
-- [ ] `modes-and-routing.md`: decision mode versus exec mode, the exec operand, staged routing (cli, model, effort), skipped stages; short text with links to the README sections "Usage", "Staged routing", "Exec fallback"
-- [ ] `readiness-and-exit-codes.md`: exec readiness checks (run only in exec, before routing, never in decision mode), the `unknown = block` policy, and the exit codes `0`, `2`, `127` and the child's code; link to the README sections "Exec readiness", "Availability checks", "Exit codes"
-- [ ] `configured-routing.md`: how to read the `--print-config` JSON fields (CLIs, models, efforts, policies, `api_key_set`), and that it shows what is configured, not a routing decision; link to "Print the config"
-- [ ] flags appear only in backticks and only when `--help` lists them; no catalog name, no key, no url value
-- [ ] run the plugin check test - reference checks (flags, anchors, names, keys) must pass
-- [ ] run project test suite - must pass before task 3
+- [x] `modes-and-routing.md`: decision mode versus exec mode, the exec operand, staged routing (cli, model, effort), skipped stages; short text with links to the README sections "Usage", "Staged routing", "Exec fallback"
+- [x] `readiness-and-exit-codes.md`: exec readiness checks (run only in exec, before routing, never in decision mode), the `unknown = block` policy, and the exit codes `0`, `2`, `127` and the child's code; link to the README sections "Exec readiness", "Availability checks", "Exit codes"
+- [x] `configured-routing.md`: how to read the `--print-config` JSON fields (CLIs, models, efforts, policies, `api_key_set`), and that it shows what is configured, not a routing decision; link to "Print the config"
+- [x] flags appear only in backticks and only when `--help` lists them; no catalog name, no key, no url value
+- [x] run the plugin check test - reference checks (flags, anchors, names, keys) must pass
+- [x] run project test suite - must pass before task 3
 
 ### Task 3: Write the skill
 
