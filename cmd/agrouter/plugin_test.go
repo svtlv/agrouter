@@ -817,6 +817,21 @@ func TestPlugin_SkillHasRequiredHeadings(t *testing.T) {
 	}
 }
 
+// the agrouter skill checks the install before it asks anything, and hands over to agrouter-setup.
+func TestPlugin_SkillStartsSetup(t *testing.T) {
+	text := string(readRepoFile(t, skillsRoot+"/agrouter/SKILL.md"))
+	_, rest, ok := strings.Cut(text, "\n## Missing install\n")
+	require.True(t, ok, "the skill has no missing install section")
+	section, menu, ok := strings.Cut(rest, "\n## ")
+	require.True(t, ok)
+	assert.Contains(t, section, "--print-config")
+	assert.Contains(t, section, "(../agrouter-setup/SKILL.md)")
+	assert.FileExists(t, repoPath(setupSkillDir+"/SKILL.md"))
+	assert.True(t, strings.HasPrefix(menu, "When to use\n"), "the install check comes right before the menu")
+	menu, _, _ = strings.Cut(menu, "\n## ")
+	assert.Contains(t, menu, "`agrouter-setup`", "the menu offers setup")
+}
+
 func TestPlugin_SkillHeadingMatcher(t *testing.T) {
 	full := "# Title\n## When to use\n## Decision mode and exec mode\n## Staged routing\n## Readiness\n## Exit codes\n## Configured routing\n## Missing install\n"
 	tests := []struct {

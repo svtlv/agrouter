@@ -1,6 +1,6 @@
 ---
 name: agrouter
-description: Use to explain how agrouter routes a prompt to a coding CLI, model and effort level, to show the configured routing with `agrouter --print-config`, or to run a routing decision after the user agrees.
+description: Use to explain how agrouter routes a prompt to a coding CLI, model and effort level, to show the configured routing with `agrouter --print-config`, or to run a routing decision after the user agrees. Starts agrouter-setup when agrouter is missing or the user wants to install or configure it.
 ---
 
 # agrouter
@@ -9,14 +9,27 @@ agrouter asks a routing classifier which CLI, model and effort level should run 
 
 This skill explains agrouter, shows the configured routing and runs a decision on request. It holds no flag tables and no catalog names. Read the facts from `agrouter --help`, from the config and from the reference files.
 
+## Missing install
+
+Do this check first, before you ask the user anything. Run `agrouter --print-config`. Setup is needed when one of these is true:
+
+- `agrouter` is not on the path.
+- `--print-config` fails.
+- Every entry in `config_files` has `found` set to `false` and `api_key_set` is `false`.
+
+When setup is needed, tell the user the reason in one sentence. Then start the `agrouter-setup` skill at once: load it by name, or read [its SKILL.md](../agrouter-setup/SKILL.md) and follow it. Do not only name it. That skill asks for a clear yes before each install command and each write.
+
+When setup ends, come back and continue with the request of the user. When the user does not want setup, offer only the choices below that work without it, such as choice 1. Do not install or configure agrouter with steps of your own.
+
 ## When to use
 
-Start by asking the user what they want. Offer these choices:
+Ask the user what they want. Skip the question when the request already says it. Offer these choices:
 
 1. Explain how agrouter works.
 2. Show the configured routing.
 3. Run a routing decision for a prompt.
 4. Run a prompt through exec mode.
+5. Install, update or configure agrouter. Start the `agrouter-setup` skill for this choice, as the section above says.
 
 Then do only the chosen task. Ask again when the answer is unclear.
 
@@ -67,7 +80,3 @@ Follow these rules:
 - Never run exec mode unless the user asks for it. Exec starts a real CLI that can change files and use quota, so confirm the prompt and the command with the user first.
 - Never ask for the key. Never print the key.
 - Show the decision JSON as it is, then explain it in plain words.
-
-## Missing install
-
-When `agrouter` is not on the path, or `--print-config` fails, stop. Do the same when every entry in `config_files` has `found` set to `false` and `api_key_set` is `false`. Send the user to the `agrouter-setup` skill. Do not try to install or configure agrouter in this skill.
