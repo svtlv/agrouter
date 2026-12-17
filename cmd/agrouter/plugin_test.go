@@ -549,6 +549,96 @@ func TestPlugin_SkillSizeLimit(t *testing.T) {
 	assert.LessOrEqual(t, lines, maxSkillLines, "keep long facts in references/")
 }
 
+// requiredSkillHeadings lists, per required section, words its heading must hold (all of them,
+// case-insensitive).
+var requiredSkillHeadings = []struct {
+	section string
+	words   []string
+}{
+	{"when to use", []string{"when", "use"}},
+	{"decision mode and exec mode", []string{"decision", "exec"}},
+	{"staged routing", []string{"staged", "routing"}},
+	{"readiness", []string{"readiness"}},
+	{"exit codes", []string{"exit", "codes"}},
+	{"configured routing", []string{"configured", "routing"}},
+	{"missing install", []string{"missing", "install"}},
+}
+
+// skillHeadings returns the lowercase text of every heading outside fenced code.
+func skillHeadings(md string) []string {
+	var headings []string
+	fenced := false
+	for line := range strings.SplitSeq(md, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
+			fenced = !fenced
+			continue
+		}
+		if fenced {
+			continue
+		}
+		if m := headingPattern.FindStringSubmatch(line); m != nil {
+			headings = append(headings, strings.ToLower(m[1]))
+		}
+	}
+	return headings
+}
+
+// missingSkillSections returns the required sections that no heading in md covers.
+func missingSkillSections(md string) []string {
+	headings := skillHeadings(md)
+	var missing []string
+	for _, req := range requiredSkillHeadings {
+		found := false
+		for _, heading := range headings {
+			all := true
+			for _, word := range req.words {
+				if !strings.Contains(heading, word) {
+					all = false
+					break
+				}
+			}
+			if all {
+				found = true
+				break
+			}
+		}
+		if !found {
+			missing = append(missing, req.section)
+		}
+	}
+	return missing
+}
+
+func TestPlugin_SkillHasRequiredHeadings(t *testing.T) {
+	text := skillTexts(t)[skillFilePath]
+	assert.Empty(t, missingSkillSections(text), "the skill lacks these sections")
+}
+
+func TestPlugin_SkillHeadingMatcher(t *testing.T) {
+	full := "# Title\n## When to use\n## Decision mode and exec mode\n## Staged routing\n## Readiness\n## Exit codes\n## Configured routing\n## Missing install\n"
+	tests := []struct {
+		name string
+		text string
+		want []string
+	}{
+		{"all sections", full, nil},
+		{"case-insensitive", strings.ToUpper(full), nil},
+		{"placeholder", "---\nname: x\n---\nPlaceholder skill.\n", []string{
+			"when to use", "decision mode and exec mode", "staged routing", "readiness", "exit codes",
+			"configured routing", "missing install",
+		}},
+		{"one section absent", strings.Replace(full, "## Readiness\n", "", 1), []string{"readiness"}},
+		{"heading only inside a fence", "```\n## Readiness\n```\n" + strings.Replace(full, "## Readiness\n", "", 1), []string{"readiness"}},
+		{"words in plain text are no heading", strings.Replace(full, "## Exit codes\n", "exit codes\n", 1), []string{"exit codes"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, missingSkillSections(tt.text))
+		})
+	}
+}
+
 func TestPlugin_CodeSpanFlags(t *testing.T) {
 	tests := []struct {
 		name string

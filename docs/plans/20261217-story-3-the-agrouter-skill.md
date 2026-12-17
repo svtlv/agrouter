@@ -64,15 +64,15 @@ Open question 6 (README or `--help`?): settled as "help for flags, README for po
 **Files:**
 - Modify: `plugin/skills/agrouter/SKILL.md`
 
-- [ ] front matter: `name: agrouter`, a description that says when to use it (explain agrouter, show configured routing, run a routing decision)
-- [ ] section "When to use": start by asking the user what they want (explain, show configured routing, run a decision, or run exec)
-- [ ] sections "Decision mode and exec mode", "Staged routing", "Readiness", "Exit codes": each is short and points to its reference file; tell the agent to run `agrouter --help` for flags and not to copy flag tables
-- [ ] section "Configured routing": run `agrouter --print-config` when agrouter is installed; it costs nothing and needs no key; show enabled CLIs, models, efforts, policies and whether a key is set; say it is not a routing decision
-- [ ] rule inside the skill: run `agrouter "<prompt>"` or `--verbose` only when the user asks and agrees; say first that it needs a non-empty prompt and a classifier key and sends one classifier request; never run exec without the user's request; never ask for or print the key
-- [ ] section "Missing install": when `agrouter` is not on the path or `--print-config` shows no config, send the user to the `agrouter-setup` skill
-- [ ] add the heading check to `cmd/agrouter/plugin_test.go`: the skill holds headings for when to use, decision mode and exec mode, staged routing, readiness, exit codes, configured routing and missing install (case-insensitive match on a fixed list of heading words; table-driven, one row per required section, plus a synthetic bad text that must fail)
-- [ ] run the plugin check test - all checks must pass
-- [ ] run project test suite - must pass before task 4
+- [x] front matter: `name: agrouter`, a description that says when to use it (explain agrouter, show configured routing, run a routing decision)
+- [x] section "When to use": start by asking the user what they want (explain, show configured routing, run a decision, or run exec)
+- [x] sections "Decision mode and exec mode", "Staged routing", "Readiness", "Exit codes": each is short and points to its reference file; tell the agent to run `agrouter --help` for flags and not to copy flag tables
+- [x] section "Configured routing": run `agrouter --print-config` when agrouter is installed; it costs nothing and needs no key; show enabled CLIs, models, efforts, policies and whether a key is set; say it is not a routing decision
+- [x] rule inside the skill: run `agrouter "<prompt>"` or `--verbose` only when the user asks and agrees; say first that it needs a non-empty prompt and a classifier key and sends one classifier request; never run exec without the user's request; never ask for or print the key
+- [x] section "Missing install": when `agrouter` is not on the path or `--print-config` shows no config, send the user to the `agrouter-setup` skill
+- [x] add the heading check to `cmd/agrouter/plugin_test.go`: the skill holds headings for when to use, decision mode and exec mode, staged routing, readiness, exit codes, configured routing and missing install (case-insensitive match on a fixed list of heading words; table-driven, one row per required section, plus a synthetic bad text that must fail)
+- [x] run the plugin check test - all checks must pass
+- [x] run project test suite - must pass before task 4
 
 ### Task 4: Verify acceptance criteria
 
