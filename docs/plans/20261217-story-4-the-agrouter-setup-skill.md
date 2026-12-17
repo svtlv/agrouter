@@ -59,14 +59,14 @@ The allowlist has no `url` and no `api_key`. Enabling or disabling a catalog ent
 - Create: `plugin/skills/agrouter-setup/references/example-config.ini`
 - Modify: `cmd/agrouter/plugin_test.go`
 
-- [ ] write the example with synthetic names only (for example `alpha`, `alpha-large`, `lvl-one`), one entry per allowlist pattern: `[agrouter]` with the four keys, `[classifier.typesafe]` with `model`, `request_tokens`, `bytes_per_token`, `long_context`, `[cli.alpha]`, `[model.alpha-large]` and `[effort.alpha.lvl-one]` each with `enabled`; comments on their own lines; no `api_key` line, no url line, no catalog word
-- [ ] add a helper that parses INI text into the set of normalized keys (`agrouter.timeout`, `classifier.*.model`, `cli.*.enabled`, and so on), with the middle names replaced by `*`
-- [ ] add a helper that reads the allowlist from the skill text: the lines of the fenced block with the info string `allowlist`
-- [ ] add `TestPlugin_SetupExampleConfig`: copy the example into `<t.TempDir()>/.agrouter/config`; load it with `config.Load(config.Sources{Embedded: <synthetic base>, LocalPath: that path})`; require no error; assert no line starts with `api_key` or `url` (trimmed, case-insensitive)
-- [ ] the synthetic base in the test holds: `[agrouter]` timeout and both policies, `[classifier.typesafe]` url, model, request_tokens, bytes_per_token, and one CLI `alpha` with every key that `validate` requires (its `availability` or invocation keys, `exec_args`, `model_args`, `effort_args`, `prompt_args`; copy them from `baseConfig` in `pkg/config/config_test.go`). The base must define the catalog entries in full, because the example only sets `enabled`: a full `[model.alpha-large]` section (`cli`, `name`, and its `efforts` list) and a full `[effort.alpha.lvl-one]` section that matches that list. Do not rely on the example to create any entry
-- [ ] add a table-driven test of the two helpers with synthetic good and bad text (extra key, missing key, `url` line, `api_key` line, unknown section)
-- [ ] the key-set-equals-allowlist assertion needs the skill block, so it is added in Task 3
-- [ ] run project test suite - must pass before task 3
+- [x] write the example with synthetic names only (for example `alpha`, `alpha-large`, `lvl-one`), one entry per allowlist pattern: `[agrouter]` with the four keys, `[classifier.typesafe]` with `model`, `request_tokens`, `bytes_per_token`, `long_context`, `[cli.alpha]`, `[model.alpha-large]` and `[effort.alpha.lvl-one]` each with `enabled`; comments on their own lines; no `api_key` line, no url line, no catalog word
+- [x] add a helper that parses INI text into the set of normalized keys (`agrouter.timeout`, `classifier.*.model`, `cli.*.enabled`, and so on), with the middle names replaced by `*`
+- [x] add a helper that reads the allowlist from the skill text: the lines of the fenced block with the info string `allowlist`
+- [x] add `TestPlugin_SetupExampleConfig`: copy the example into `<t.TempDir()>/.agrouter/config`; load it with `config.Load(config.Sources{Embedded: <synthetic base>, LocalPath: that path})`; require no error; assert no line starts with `api_key` or `url` (trimmed, case-insensitive)
+- [x] the synthetic base in the test holds: `[agrouter]` timeout and both policies, `[classifier.typesafe]` url, model, request_tokens, bytes_per_token, and one CLI `alpha` with every key that `validate` requires (its `availability` or invocation keys, `exec_args`, `model_args`, `effort_args`, `prompt_args`; copy them from `baseConfig` in `pkg/config/config_test.go`). The base must define the catalog entries in full, because the example only sets `enabled`: a full `[model.alpha-large]` section (`cli`, `name`, and its `efforts` list) and a full `[effort.alpha.lvl-one]` section that matches that list. Do not rely on the example to create any entry
+- [x] add a table-driven test of the two helpers with synthetic good and bad text (extra key, missing key, `url` line, `api_key` line, unknown section)
+- [x] the key-set-equals-allowlist assertion needs the skill block, so it is added in Task 3
+- [x] run project test suite - must pass before task 3
 
 ### Task 3: Write the setup skill and its references
 

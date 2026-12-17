@@ -910,3 +910,235 @@ func TestPlugin_NamedSkills(t *testing.T) {
 		})
 	}
 }
+
+const (
+	setupSkillDir      = skillsRoot + "/agrouter-setup"
+	setupExamplePath   = setupSkillDir + "/references/example-config.ini"
+	allowlistInfo      = "allowlist"
+	setupExampleSource = "example config"
+)
+
+// setupBaseConfig is a synthetic base for the example config: it defines every catalog entry in
+// full, because the example only sets enabled.
+const setupBaseConfig = `
+[agrouter]
+timeout           = 10s
+routing_policy    = Prefer the cheapest option.
+complexity_policy = Judge the whole codebase.
+log_dir           = .agrouter/logs
+
+[classifier.typesafe]
+url             = https://classifier.example.test/v1
+model           = base-classifier
+request_tokens  = 20000
+bytes_per_token = 3
+
+[cli.alpha]
+command     = alpha
+exec_args   = ["-p"]
+model_args  = ["--model", "{model}"]
+effort_args = ["-c", "effort=\"{effort}\""]
+prompt_args = ["--", "{prompt}"]
+
+[cli.alpha.availability]
+checks = usage
+
+[cli.alpha.availability.usage]
+transport = json-helper
+
+[model.alpha-large]
+cli     = alpha
+name    = alpha-large-1
+efforts = lvl-one
+
+[effort.alpha.lvl-one]
+description = Fast.
+`
+
+// iniKeySet parses INI text into the sorted set of normalized keys: the middle names of a
+// classifier, cli, model or effort section become "*" (for example classifier.*.model). A section
+// outside those kinds, a key outside a section or a section with a missing name is an error.
+func iniKeySet(text string) ([]string, error) {
+	var prefix string
+	set := map[string]bool{}
+	for line := range strings.SplitSeq(text, "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";"):
+		case strings.HasPrefix(line, "["):
+			name := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(line, "["), "]"))
+			kind, rest, hasRest := strings.Cut(name, ".")
+			switch {
+			case name == "agrouter":
+				prefix = "agrouter"
+			case (kind == "classifier" || kind == "cli" || kind == "model") && hasRest && rest != "":
+				prefix = kind + ".*"
+			case kind == "effort" && strings.Count(rest, ".") == 1 && !strings.HasPrefix(rest, ".") && !strings.HasSuffix(rest, "."):
+				prefix = "effort.*"
+			default:
+				return nil, fmt.Errorf("unknown section [%s]", name)
+			}
+		default:
+			key, _, ok := strings.Cut(line, "=")
+			if !ok {
+				return nil, fmt.Errorf("line without a key: %q", line)
+			}
+			if prefix == "" {
+				return nil, fmt.Errorf("key %q outside any section", strings.TrimSpace(key))
+			}
+			set[prefix+"."+strings.ToLower(strings.TrimSpace(key))] = true
+		}
+	}
+	keys := make([]string, 0, len(set))
+	for key := range set {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys, nil
+}
+
+// forbiddenConfigLines returns the lines of INI text that start with the url or the key setting.
+func forbiddenConfigLines(text string) []string {
+	var bad []string
+	for line := range strings.SplitSeq(text, "\n") {
+		lower := strings.ToLower(strings.TrimSpace(line))
+		if strings.HasPrefix(lower, "api_key") || strings.HasPrefix(lower, "url") {
+			bad = append(bad, strings.TrimSpace(line))
+		}
+	}
+	return bad
+}
+
+// allowlistFromSkill returns the sorted entries of the one fenced block with the allowlist info
+// string. No block or more than one block is an error.
+func allowlistFromSkill(text string) ([]string, error) {
+	var entries []string
+	blocks := 0
+	inFence, inAllowlist := false, false
+	for line := range strings.SplitSeq(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(trimmed, "```") && !inFence:
+			inFence = true
+			inAllowlist = strings.TrimSpace(strings.TrimLeft(trimmed, "`")) == allowlistInfo
+			if inAllowlist {
+				blocks++
+			}
+		case strings.HasPrefix(trimmed, "```"):
+			inFence, inAllowlist = false, false
+		case inAllowlist && trimmed != "":
+			entries = append(entries, trimmed)
+		}
+	}
+	if blocks != 1 {
+		return nil, fmt.Errorf("want one %s block, found %d", allowlistInfo, blocks)
+	}
+	sort.Strings(entries)
+	return entries, nil
+}
+
+func TestPlugin_SetupExampleConfig(t *testing.T) {
+	example := string(readRepoFile(t, setupExamplePath))
+	assert.Empty(t, forbiddenConfigLines(example), "the "+setupExampleSource+" must not hold a url or key line")
+
+	keys, err := iniKeySet(example)
+	require.NoError(t, err)
+	assert.NotEmpty(t, keys)
+
+	dir := filepath.Join(t.TempDir(), ".agrouter")
+	require.NoError(t, os.MkdirAll(dir, 0o750))
+	local := filepath.Join(dir, "config")
+	require.NoError(t, os.WriteFile(local, []byte(example), 0o600))
+
+	cfg, err := config.Load(config.Sources{Embedded: []byte(setupBaseConfig), LocalPath: local})
+	require.NoError(t, err)
+	assert.Equal(t, "typesafe", cfg.Agrouter.ClassifierProvider)
+	assert.Equal(t, "example-classifier", cfg.Classifier.Model)
+	assert.Equal(t, "https://classifier.example.test/v1", cfg.Classifier.URL, "the url comes from the base")
+	assert.Empty(t, cfg.Classifier.APIKey)
+	_, ok := cfg.CLIByName("alpha")
+	assert.True(t, ok)
+}
+
+func TestPlugin_IniKeySet(t *testing.T) {
+	tests := []struct {
+		name    string
+		text    string
+		want    []string
+		wantErr string
+	}{
+		{
+			name: "every kind normalizes",
+			text: "# note\n[agrouter]\ntimeout = 1s\n[classifier.p]\nModel = x\n[cli.a]\nenabled = true\n" +
+				"[model.m]\nenabled = true\n[effort.a.l]\nenabled = true\n",
+			want: []string{"agrouter.timeout", "classifier.*.model", "cli.*.enabled", "effort.*.enabled", "model.*.enabled"},
+		},
+		{
+			name: "two sections of one kind give one key",
+			text: "[cli.a]\nenabled = true\n[cli.b]\nenabled = false\n",
+			want: []string{"cli.*.enabled"},
+		},
+		{name: "unknown section", text: "[log]\nx = 1\n", wantErr: "unknown section"},
+		{name: "classifier without a name", text: "[classifier]\nmodel = x\n", wantErr: "unknown section"},
+		{name: "effort needs two names", text: "[effort.a]\nenabled = true\n", wantErr: "unknown section"},
+		{name: "key outside a section", text: "timeout = 1s\n", wantErr: "outside any section"},
+		{name: "line without a key", text: "[agrouter]\njunk\n", wantErr: "without a key"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := iniKeySet(tt.text)
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestPlugin_ForbiddenConfigLines(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want []string
+	}{
+		{"clean", "[agrouter]\ntimeout = 1s\n# url in a comment is fine\n", nil},
+		{"url line", "[classifier.p]\n  URL = https://x.test\n", []string{"URL = https://x.test"}},
+		{"key line", "[classifier.p]\nApi_Key =\n", []string{"Api_Key ="}},
+		{"both", "url = a\napi_key = b\n", []string{"url = a", "api_key = b"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, forbiddenConfigLines(tt.text))
+		})
+	}
+}
+
+func TestPlugin_AllowlistFromSkill(t *testing.T) {
+	block := "```allowlist\nb.key\n\na.key\n```\n"
+	tests := []struct {
+		name    string
+		text    string
+		want    []string
+		wantErr bool
+	}{
+		{"one block, sorted", "intro\n" + block + "outro\n", []string{"a.key", "b.key"}, false},
+		{"other fences are ignored", "```sh\nx.y\n```\n" + block, []string{"a.key", "b.key"}, false},
+		{"no block", "```sh\nx.y\n```\n", nil, true},
+		{"two blocks", block + block, nil, true},
+		{"info string must match", "```allowlist-extra\nx.y\n```\n", nil, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := allowlistFromSkill(tt.text)
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
