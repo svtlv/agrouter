@@ -83,9 +83,9 @@ Decisions for the open questions:
 
 ### Task 4: Update documentation
 
-- [ ] add a short README section "Plugin (Claude Code and Codex)" with the marketplace add commands for both hosts; give the local clone form first (`/plugin marketplace add <path to a local clone>` for Claude Code), then `/plugin marketplace add svtlv/agrouter`; state in the text that the `svtlv/agrouter` form works only after this change is on public `master`; say the skills are placeholders until Story 3 and Story 4
-- [ ] add `plugin/` and `.claude-plugin`, `.agents` to the Layout block in `CLAUDE.md` and `AGENTS.md` (keep the two files in sync), with one rule: the plugin check test guards manifests, marketplaces and skill text; plugin files hold no catalog names or keys; the version has no link to the release tag
-- [ ] run `make test`
+- [x] add a short README section "Plugin (Claude Code and Codex)" with the marketplace add commands for both hosts; give the local clone form first (`/plugin marketplace add <path to a local clone>` for Claude Code), then `/plugin marketplace add svtlv/agrouter`; state in the text that the `svtlv/agrouter` form works only after this change is on public `master`; say the skills are placeholders until Story 3 and Story 4
+- [x] add `plugin/` and `.claude-plugin`, `.agents` to the Layout block in `CLAUDE.md` and `AGENTS.md` (keep the two files in sync), with one rule: the plugin check test guards manifests, marketplaces and skill text; plugin files hold no catalog names or keys; the version has no link to the release tag
+- [x] run `make test`
 
 ## Post-Completion
 Manual checks, not gating:
