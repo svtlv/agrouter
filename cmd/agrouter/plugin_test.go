@@ -750,8 +750,13 @@ var requiredSkillHeadings = map[string][]skillSection{
 		{"configured routing", []string{"configured", "routing"}},
 		{"missing install", []string{"missing", "install"}},
 	},
-	// the setup rows come with the skill text
-	"agrouter-setup": {},
+	"agrouter-setup": {
+		{"install and consent", []string{"install", "consent"}},
+		{"catalog and --print-config", []string{"catalog", "print-config"}},
+		{"key and chat", []string{"key", "chat"}},
+		{"diff and write", []string{"diff", "write"}},
+		{"final and check", []string{"final", "check"}},
+	},
 }
 
 // skillHeadings returns the lowercase text of every heading outside fenced code.
@@ -1139,6 +1144,110 @@ func TestPlugin_AllowlistFromSkill(t *testing.T) {
 			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+// setupSkillText is the text of the setup skill.
+func setupSkillText(t *testing.T) string {
+	t.Helper()
+	return string(readRepoFile(t, setupSkillDir+"/SKILL.md"))
+}
+
+// allowlistProblems returns what is wrong with a skill text's allowlist against the key set of an
+// example config: a url or key entry, a key set that differs, or a block count other than one.
+func allowlistProblems(skill, example string) []string {
+	entries, err := allowlistFromSkill(skill)
+	if err != nil {
+		return []string{err.Error()}
+	}
+	var problems []string
+	for _, entry := range entries {
+		key := entry[strings.LastIndex(entry, ".")+1:]
+		if key == "url" || key == "api_key" {
+			problems = append(problems, "forbidden entry "+entry)
+		}
+	}
+	keys, err := iniKeySet(example)
+	if err != nil {
+		return append(problems, err.Error())
+	}
+	if !slices.Equal(entries, keys) {
+		problems = append(problems, fmt.Sprintf("allowlist %v differs from the example key set %v", entries, keys))
+	}
+	return problems
+}
+
+// missingSetupNames returns the facts the setup skill text must name that text lacks.
+func missingSetupNames(text string) []string {
+	var missing []string
+	for _, want := range []string{"agrouter --version", "agrouter --print-config", "brew", "install.sh", "install-windows.ps1"} {
+		if !strings.Contains(text, want) {
+			missing = append(missing, want)
+		}
+	}
+	return missing
+}
+
+func TestPlugin_SetupAllowlistMatchesExample(t *testing.T) {
+	assert.Empty(t, allowlistProblems(setupSkillText(t), string(readRepoFile(t, setupExamplePath))))
+}
+
+func TestPlugin_SetupAllowlistProblems(t *testing.T) {
+	example := "[agrouter]\ntimeout = 1s\n[classifier.p]\nmodel = x\n"
+	block := func(entries ...string) string { return "```allowlist\n" + strings.Join(entries, "\n") + "\n```\n" }
+	tests := []struct {
+		name  string
+		skill string
+		want  string
+	}{
+		{"matching", block("agrouter.timeout", "classifier.*.model"), ""},
+		{"url entry", block("agrouter.timeout", "classifier.*.model", "classifier.*.url"), "forbidden entry classifier.*.url"},
+		{"key entry", block("agrouter.timeout", "classifier.*.model", "classifier.*.api_key"), "forbidden entry classifier.*.api_key"},
+		{"extra entry", block("agrouter.timeout", "classifier.*.model", "cli.*.enabled"), "differs"},
+		{"missing entry", block("agrouter.timeout"), "differs"},
+		{"two blocks", block("agrouter.timeout") + block("classifier.*.model"), "found 2"},
+		{"no block", "text only\n", "found 0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			problems := strings.Join(allowlistProblems(tt.skill, example), "; ")
+			if tt.want == "" {
+				assert.Empty(t, problems)
+				return
+			}
+			assert.Contains(t, problems, tt.want)
+		})
+	}
+}
+
+func TestPlugin_SetupSkillNamesCommands(t *testing.T) {
+	assert.Empty(t, missingSetupNames(setupSkillText(t)))
+	assert.Equal(t, []string{"agrouter --version", "brew"}, missingSetupNames("agrouter --print-config install.sh install-windows.ps1"))
+}
+
+func TestPlugin_SetupSkillHeadingsGate(t *testing.T) {
+	bad := "---\nname: agrouter-setup\n---\nPlaceholder skill.\n"
+	assert.Len(t, missingSkillSections(bad, requiredSkillHeadings["agrouter-setup"]), 5)
+	assert.Empty(t, missingSkillSections(setupSkillText(t), requiredSkillHeadings["agrouter-setup"]))
+}
+
+func TestPlugin_SetupKeyWording(t *testing.T) {
+	tests := []struct {
+		name    string
+		text    string
+		wantHit bool
+	}{
+		{"words only", "Add the key setting of the selected [classifier.<provider>] section to the global config.", false},
+		{"section header beside the words", "[classifier.<provider>]\nthe classifier key goes here\n", false},
+		{"assignment form", "api_key = abc", true},
+		{"assignment form with dots", "api_key = ...", true},
+		{"assignment without spaces", "API_KEY=x", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, hit := keyLike(tt.text)
+			assert.Equal(t, tt.wantHit, hit)
 		})
 	}
 }
