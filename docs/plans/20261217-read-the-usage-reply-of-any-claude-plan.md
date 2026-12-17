@@ -84,12 +84,12 @@ Fix the Claude usage probe so a Max-shaped reply (five_hour null, seven_day set,
 **Files:**
 - Modify: `cmd/agrouter/app_test.go` (or the existing readiness end-to-end test file)
 
-- [ ] add a case where the Max-shaped reply gives no `not_reported` warning on stderr under `unknown = allow`
-- [ ] add cases where each unproven reply (`rate_limits_null_available`, `limits_weekly_only`, and one inline `missing_windows` reply with `limits` absent) gives the `not_reported` warning under `allow` and exit 2 with `availability unverified` under `unknown = block`
-- [ ] add a case for `no_windows_marker_missing`: it gives the `probe_malformed` warning under `allow` (not `not_reported`) and exit 2 under `block`
-- [ ] add a case where the conflict fixture gives unknown `evidence_invalid`: a warning under `allow` and the run continues, exit 2 with `availability unverified` under `block`; assert that it is not exit 127 and not available
-- [ ] add a case where `limits_unmapped_kind` gives no warning (the fixed windows verify the option), to prove an unmapped kind changes nothing
-- [ ] run `make test` - must pass before task 4
+- [x] add a case where the Max-shaped reply gives no `not_reported` warning on stderr under `unknown = allow`
+- [x] add cases where each unproven reply (`rate_limits_null_available`, `limits_weekly_only`, and one inline `missing_windows` reply with `limits` absent) gives the `not_reported` warning under `allow` and exit 2 with `availability unverified` under `unknown = block`
+- [x] add a case for `no_windows_marker_missing`: it gives the `probe_malformed` warning under `allow` (not `not_reported`) and exit 2 under `block`
+- [x] add a case where the conflict fixture gives unknown `evidence_invalid`: a warning under `allow` and the run continues, exit 2 with `availability unverified` under `block`; assert that it is not exit 127 and not available
+- [x] add a case where `limits_unmapped_kind` gives no warning (the fixed windows verify the option), to prove an unmapped kind changes nothing
+- [x] run `make test` - must pass before task 4
 
 ### Task 4: README, backlog cleanup and Ultra backlog item
 
