@@ -15,7 +15,7 @@
 | 2 | Plugin skeleton and marketplaces | none | done | `docs/plans/20261217-plugin-skeleton-and-marketplaces.md` | `feature/fix-the-claude-usage-probe-and-ship-an-agrouter-skill-2-plugin-skeleton-and-marketplaces` | [#21](https://github.com/svtlv/agrouter/pull/21) |
 | 3 | The agrouter skill | 2, 5 | queued | — | — | — |
 | 4 | The agrouter-setup skill | 3, 5 | queued | — | — | — |
-| 5 | Print the configured catalog | none | running | `docs/plans/20261217-print-config-flag.md` | `feature/fix-the-claude-usage-probe-and-ship-an-agrouter-skill-5-print-the-configured-catalog` | [#20](https://github.com/svtlv/agrouter/pull/20) |
+| 5 | Print the configured catalog | none | done | `docs/plans/20261217-print-config-flag.md` | `feature/fix-the-claude-usage-probe-and-ship-an-agrouter-skill-5-print-the-configured-catalog` | [#20](https://github.com/svtlv/agrouter/pull/20) |
 <!-- /autopilot:steps -->
 
 ## 1. Goal
