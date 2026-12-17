@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -76,7 +77,7 @@ var (
 	flagTokenPattern     = regexp.MustCompile(`--[a-z][a-z0-9-]*`)
 	anchorLinkPattern    = regexp.MustCompile(`README\.md#([A-Za-z0-9_-]+)`)
 	skillNamePattern     = regexp.MustCompile(`(?:^|[^A-Za-z0-9_./-])(agrouter-[a-z][a-z0-9-]*)`)
-	referenceLinkPattern = regexp.MustCompile(`references/[A-Za-z0-9_.-]+\.md`)
+	referenceLinkPattern = regexp.MustCompile(`references/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+`)
 	headingPattern       = regexp.MustCompile(`^#{1,6}\s+(.*?)\s*#*\s*$`)
 	slugDropPattern      = regexp.MustCompile(`[^\p{L}\p{N}\s_-]`)
 )
@@ -84,10 +85,20 @@ var (
 // maxSkillLines caps the skill file so long facts stay in references/.
 const maxSkillLines = 150
 
-const (
-	skillDir      = "plugin/skills/agrouter"
-	skillFilePath = skillDir + "/SKILL.md"
-)
+// skillsRoot is the repository-relative folder that holds one folder per skill.
+const skillsRoot = "plugin/skills"
+
+// installerInfo is the fence info string of a block that holds installer commands.
+const installerInfo = "installer"
+
+// installerCommands are the only lines an installer block may hold: the Homebrew tap and install
+// pair, the Linux and macOS script and the Windows script.
+var installerCommands = []string{
+	"brew tap svtlv/agrouter https://github.com/svtlv/agrouter.git",
+	"brew install --cask agrouter",
+	"curl -fsSL https://raw.githubusercontent.com/svtlv/agrouter/master/scripts/install.sh | sh",
+	"irm https://raw.githubusercontent.com/svtlv/agrouter/master/scripts/install-windows.ps1 | iex",
+}
 
 func repoPath(rel string) string {
 	return filepath.Join("..", "..", filepath.FromSlash(rel))
@@ -397,25 +408,105 @@ func TestPlugin_FrontMatterParser(t *testing.T) {
 	assert.Equal(t, map[string]string{"name": "demo", "description": "Does a thing"}, fm)
 }
 
-// skillTexts reads the agrouter skill and every file under its references/ folder, keyed by
-// repository-relative slash path. The references folder may be absent.
-func skillTexts(t *testing.T) map[string]string {
+// skillFolder is one skill: its name, its repository-relative folder and the text of SKILL.md
+// and of every file under references/, keyed by repository-relative slash path.
+type skillFolder struct {
+	name  string
+	dir   string
+	texts map[string]string
+}
+
+// skillFile is the repository-relative path of the skill's SKILL.md.
+func (f skillFolder) skillFile() string { return f.dir + "/SKILL.md" }
+
+// skillFolders lists every folder under plugin/skills/ with its SKILL.md and references/ files.
+// The references folder may be absent.
+func skillFolders(t *testing.T) []skillFolder {
 	t.Helper()
-	texts := map[string]string{skillFilePath: string(readRepoFile(t, skillFilePath))}
-	refDir := repoPath(skillDir + "/references")
-	entries, err := os.ReadDir(refDir)
-	if os.IsNotExist(err) {
-		return texts
-	}
+	entries, err := os.ReadDir(repoPath(skillsRoot))
 	require.NoError(t, err)
+	var folders []skillFolder
 	for _, entry := range entries {
-		if entry.IsDir() {
+		if !entry.IsDir() {
 			continue
 		}
-		rel := skillDir + "/references/" + entry.Name()
-		texts[rel] = string(readRepoFile(t, rel))
+		dir := skillsRoot + "/" + entry.Name()
+		folder := skillFolder{name: entry.Name(), dir: dir, texts: map[string]string{}}
+		folder.texts[folder.skillFile()] = string(readRepoFile(t, folder.skillFile()))
+		refs, err := os.ReadDir(repoPath(dir + "/references"))
+		if err != nil && !os.IsNotExist(err) {
+			require.NoError(t, err)
+		}
+		for _, ref := range refs {
+			if ref.IsDir() {
+				continue
+			}
+			rel := dir + "/references/" + ref.Name()
+			folder.texts[rel] = string(readRepoFile(t, rel))
+		}
+		folders = append(folders, folder)
 	}
-	return texts
+	require.NotEmpty(t, folders)
+	return folders
+}
+
+// splitInstallerBlocks removes every fenced block whose info string is installer (fences
+// included) from text. It also returns the lines inside such blocks that are not a known
+// installer command, so the exemption cannot hide other text.
+func splitInstallerBlocks(text string) (string, []string) {
+	var rest, bad []string
+	inFence, inInstaller := false, false
+	for line := range strings.SplitSeq(text, "\n") {
+		trimmed := strings.TrimSpace(line)
+		isFence := strings.HasPrefix(trimmed, "```")
+		switch {
+		case !inFence && isFence:
+			inFence = true
+			inInstaller = strings.TrimSpace(strings.TrimLeft(trimmed, "`")) == installerInfo
+			if !inInstaller {
+				rest = append(rest, line)
+			}
+		case inFence && isFence:
+			inFence = false
+			if !inInstaller {
+				rest = append(rest, line)
+			}
+			inInstaller = false
+		case inInstaller:
+			if trimmed != "" && !slices.Contains(installerCommands, trimmed) {
+				bad = append(bad, trimmed)
+			}
+		default:
+			rest = append(rest, line)
+		}
+	}
+	return strings.Join(rest, "\n"), bad
+}
+
+// flagsMissingFromHelp returns the --flag tokens text puts in backticks that help does not list.
+// Installer blocks are skipped.
+func flagsMissingFromHelp(help, text string) []string {
+	rest, _ := splitInstallerBlocks(text)
+	var missing []string
+	for _, flag := range codeSpanFlags(rest) {
+		if !helpListsFlag(help, flag) {
+			missing = append(missing, flag)
+		}
+	}
+	return missing
+}
+
+// unresolvedReferenceLinks returns the references/ links in text that name no file under skillRoot
+// (an operating-system path).
+func unresolvedReferenceLinks(skillRoot, text string) []string {
+	var missing []string
+	for _, link := range referenceLinkPattern.FindAllString(text, -1) {
+		info, err := os.Stat(filepath.Join(skillRoot, filepath.FromSlash(link)))
+		if err != nil || info.IsDir() {
+			missing = append(missing, link)
+		}
+	}
+	return missing
 }
 
 // codeSpanFlags returns every --flag token that appears inside backticks (inline spans and
@@ -504,10 +595,25 @@ func TestPlugin_SkillFlagsAreInHelp(t *testing.T) {
 	require.Equal(t, 0, run([]string{"--help"}, strings.NewReader(""), &stdout, &stderr), stderr.String())
 	help := stdout.String()
 
-	for path, text := range skillTexts(t) {
-		for _, flag := range codeSpanFlags(text) {
-			assert.True(t, helpListsFlag(help, flag), "%s names %s, which --help does not list", path, flag)
-		}
+	for _, folder := range skillFolders(t) {
+		t.Run(folder.name, func(t *testing.T) {
+			for path, text := range folder.texts {
+				for _, flag := range flagsMissingFromHelp(help, text) {
+					t.Errorf("%s names %s, which --help does not list", path, flag)
+				}
+			}
+		})
+	}
+}
+
+func TestPlugin_SkillInstallerBlocksHoldOnlyInstallerCommands(t *testing.T) {
+	for _, folder := range skillFolders(t) {
+		t.Run(folder.name, func(t *testing.T) {
+			for path, text := range folder.texts {
+				_, bad := splitInstallerBlocks(text)
+				assert.Empty(t, bad, "%s holds a line in an installer block that is no installer command", path)
+			}
+		})
 	}
 }
 
@@ -515,53 +621,137 @@ func TestPlugin_SkillReadmeAnchorsExist(t *testing.T) {
 	slugs := readmeAnchors(string(readRepoFile(t, "README.md")))
 	require.NotEmpty(t, slugs)
 
-	for path, text := range skillTexts(t) {
-		for _, anchor := range readmeAnchorLinks(text) {
-			assert.True(t, slugs[anchor], "%s links README.md#%s, which is not a heading", path, anchor)
-		}
+	for _, folder := range skillFolders(t) {
+		t.Run(folder.name, func(t *testing.T) {
+			for path, text := range folder.texts {
+				for _, anchor := range readmeAnchorLinks(text) {
+					assert.True(t, slugs[anchor], "%s links README.md#%s, which is not a heading", path, anchor)
+				}
+			}
+		})
 	}
 }
 
 func TestPlugin_SkillNamesHaveFolders(t *testing.T) {
-	for path, text := range skillTexts(t) {
-		for _, name := range namedSkills(text) {
-			info, err := os.Stat(repoPath("plugin/skills/" + name))
-			if assert.NoError(t, err, "%s names skill %s without a folder", path, name) {
-				assert.True(t, info.IsDir(), name)
+	for _, folder := range skillFolders(t) {
+		t.Run(folder.name, func(t *testing.T) {
+			for path, text := range folder.texts {
+				for _, name := range namedSkills(text) {
+					info, err := os.Stat(repoPath(skillsRoot + "/" + name))
+					if assert.NoError(t, err, "%s names skill %s without a folder", path, name) {
+						assert.True(t, info.IsDir(), name)
+					}
+				}
 			}
-		}
+		})
 	}
 }
 
 func TestPlugin_SkillReferenceLinksResolve(t *testing.T) {
-	text := skillTexts(t)[skillFilePath]
-	for _, link := range referenceLinkPattern.FindAllString(text, -1) {
-		info, err := os.Stat(repoPath(skillDir + "/" + link))
-		if assert.NoError(t, err, "skill links %s, which is missing", link) {
-			assert.False(t, info.IsDir(), link)
-		}
+	for _, folder := range skillFolders(t) {
+		t.Run(folder.name, func(t *testing.T) {
+			for path, text := range folder.texts {
+				for _, link := range unresolvedReferenceLinks(repoPath(folder.dir), text) {
+					t.Errorf("%s links %s, which is missing", path, link)
+				}
+			}
+		})
 	}
 }
 
 func TestPlugin_SkillSizeLimit(t *testing.T) {
-	text := skillTexts(t)[skillFilePath]
-	lines := strings.Count(text, "\n")
-	assert.LessOrEqual(t, lines, maxSkillLines, "keep long facts in references/")
+	for _, folder := range skillFolders(t) {
+		t.Run(folder.name, func(t *testing.T) {
+			lines := strings.Count(folder.texts[folder.skillFile()], "\n")
+			assert.LessOrEqual(t, lines, maxSkillLines, "keep long facts in references/")
+		})
+	}
 }
 
-// requiredSkillHeadings lists, per required section, words its heading must hold (all of them,
-// case-insensitive).
-var requiredSkillHeadings = []struct {
+func TestPlugin_SkillFoldersFound(t *testing.T) {
+	byName := map[string]skillFolder{}
+	for _, folder := range skillFolders(t) {
+		byName[folder.name] = folder
+		assert.Contains(t, folder.texts, folder.skillFile())
+	}
+	require.Contains(t, byName, "agrouter")
+	require.Contains(t, byName, "agrouter-setup")
+	assert.Greater(t, len(byName["agrouter"].texts), 1, "the agrouter skill has reference files")
+}
+
+func TestPlugin_ReferenceLinkResolver(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "references", "sub.d"), 0o750))
+	for _, name := range []string{"ok.md", "example-config.ini"} {
+		require.NoError(t, os.WriteFile(filepath.Join(root, "references", name), []byte("x"), 0o600))
+	}
+	tests := []struct {
+		name string
+		text string
+		want []string
+	}{
+		{"existing md", "see references/ok.md.", nil},
+		{"existing ini", "see [x](references/example-config.ini)", nil},
+		{"missing ini", "see references/missing.ini", []string{"references/missing.ini"}},
+		{"missing md", "see references/gone.md", []string{"references/gone.md"}},
+		{"folder is no file", "see references/sub.d", []string{"references/sub.d"}},
+		{"folder word without file", "keep long facts in references/ only", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, unresolvedReferenceLinks(root, tt.text))
+		})
+	}
+}
+
+func TestPlugin_InstallerBlocks(t *testing.T) {
+	help := "Options:\n  --version\n"
+	cask := "brew install --cask agrouter"
+	tests := []struct {
+		name        string
+		text        string
+		wantMissing []string
+		wantBad     []string
+	}{
+		{"flag in an installer block passes", "```installer\n" + cask + "\n```\n", nil, nil},
+		{"same flag in an sh block fails", "```sh\n" + cask + "\n```\n", []string{"--cask"}, nil},
+		{"same flag in a span fails", "run `" + cask + "`", []string{"--cask"}, nil},
+		{"unknown line in an installer block", "```installer\nrm -rf x\n```\n", nil, []string{"rm -rf x"}},
+		{"extra flag line in an installer block", "```installer\nbrew install --other agrouter\n```\n", nil, []string{"brew install --other agrouter"}},
+		{"blank lines are fine", "```installer\n\n" + cask + "\n\n```\n", nil, nil},
+		{"flags after the block are still checked", "```installer\n" + cask + "\n```\nuse `--nope`", []string{"--nope"}, nil},
+		{"listed flag passes", "use `--version`", nil, nil},
+		{"other fences around an installer block are checked", "```sh\nx\n```\n```installer\n" + cask + "\n```\n```sh\n--bad\n```\n", []string{"--bad"}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.wantMissing, flagsMissingFromHelp(help, tt.text))
+			_, bad := splitInstallerBlocks(tt.text)
+			assert.Equal(t, tt.wantBad, bad)
+		})
+	}
+}
+
+// skillSection is one required section: its name and the words its heading must hold (all of
+// them, case-insensitive).
+type skillSection struct {
 	section string
 	words   []string
-}{
-	{"when to use", []string{"when", "use"}},
-	{"decision mode and exec mode", []string{"decision", "exec"}},
-	{"staged routing", []string{"staged", "routing"}},
-	{"readiness", []string{"readiness"}},
-	{"exit codes", []string{"exit", "codes"}},
-	{"configured routing", []string{"configured", "routing"}},
-	{"missing install", []string{"missing", "install"}},
+}
+
+// requiredSkillHeadings lists the required sections per skill folder name.
+var requiredSkillHeadings = map[string][]skillSection{
+	"agrouter": {
+		{"when to use", []string{"when", "use"}},
+		{"decision mode and exec mode", []string{"decision", "exec"}},
+		{"staged routing", []string{"staged", "routing"}},
+		{"readiness", []string{"readiness"}},
+		{"exit codes", []string{"exit", "codes"}},
+		{"configured routing", []string{"configured", "routing"}},
+		{"missing install", []string{"missing", "install"}},
+	},
+	// the setup rows come with the skill text
+	"agrouter-setup": {},
 }
 
 // skillHeadings returns the lowercase text of every heading outside fenced code.
@@ -584,11 +774,11 @@ func skillHeadings(md string) []string {
 	return headings
 }
 
-// missingSkillSections returns the required sections that no heading in md covers.
-func missingSkillSections(md string) []string {
+// missingSkillSections returns the sections in required that no heading in md covers.
+func missingSkillSections(md string, required []skillSection) []string {
 	headings := skillHeadings(md)
 	var missing []string
-	for _, req := range requiredSkillHeadings {
+	for _, req := range required {
 		found := false
 		for _, heading := range headings {
 			all := true
@@ -611,8 +801,13 @@ func missingSkillSections(md string) []string {
 }
 
 func TestPlugin_SkillHasRequiredHeadings(t *testing.T) {
-	text := skillTexts(t)[skillFilePath]
-	assert.Empty(t, missingSkillSections(text), "the skill lacks these sections")
+	for _, folder := range skillFolders(t) {
+		t.Run(folder.name, func(t *testing.T) {
+			required, ok := requiredSkillHeadings[folder.name]
+			require.True(t, ok, "add a requiredSkillHeadings entry for the %s skill", folder.name)
+			assert.Empty(t, missingSkillSections(folder.texts[folder.skillFile()], required), "the skill lacks these sections")
+		})
+	}
 }
 
 func TestPlugin_SkillHeadingMatcher(t *testing.T) {
@@ -634,7 +829,7 @@ func TestPlugin_SkillHeadingMatcher(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, missingSkillSections(tt.text))
+			assert.Equal(t, tt.want, missingSkillSections(tt.text, requiredSkillHeadings["agrouter"]))
 		})
 	}
 }
