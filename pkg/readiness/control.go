@@ -259,11 +259,11 @@ type usageReply struct {
 }
 
 type rateLimits struct {
-	FiveHour    *usageWindow      `json:"five_hour"`
-	SevenDay    *usageWindow      `json:"seven_day"`
-	ModelScoped []scopedWindow    `json:"model_scoped"`
-	ExtraUsage  *extraUsage       `json:"extra_usage"`
-	Limits      []json.RawMessage `json:"limits"` // decoded per entry, see limitEntry
+	FiveHour    *usageWindow    `json:"five_hour"`
+	SevenDay    *usageWindow    `json:"seven_day"`
+	ModelScoped []scopedWindow  `json:"model_scoped"`
+	ExtraUsage  *extraUsage     `json:"extra_usage"`
+	Limits      json.RawMessage `json:"limits"` // an assumed shape, decoded leniently by mapLimits
 }
 
 type usageWindow struct {
@@ -342,10 +342,7 @@ func usageEvidence(data json.RawMessage, check string, now time.Time) ([]Evidenc
 
 	rl := u.RateLimits
 	overage := rl.ExtraUsage != nil && rl.ExtraUsage.IsEnabled && !rl.ExtraUsage.SpendLimitReached
-	limits, err := mapLimits(rl.Limits, quota, overage)
-	if err != nil {
-		return nil, err
-	}
+	limits := mapLimits(rl.Limits, quota, overage)
 
 	fixed, err := fixedEvidence(rl, limits.weekly, quota, overage)
 	if err != nil {
@@ -435,21 +432,21 @@ type limitSet struct {
 	scoped []mappedLimit
 }
 
-// mapLimits maps the limits entries that carry a measured kind. Other kinds, and a scoped entry with no
-// label, are dropped before any evidence is built, so they can never change a verdict. Two entries for
-// one window or scope are merged by the same status comparison as a fixed window.
-func mapLimits(raw []json.RawMessage, quota func(Status, string) Evidence, overage bool) (limitSet, error) {
+// mapLimits maps the limits entries that carry a measured kind. Other kinds, a scoped entry with no
+// label, an entry that does not decode and an entry with a negative utilization are dropped before any
+// evidence is built, so they can never change a verdict. The shape of limits is an assumption, so a
+// limits value that is not an array is ignored too: only the fixed windows can make a reply malformed.
+// Two entries for one window or scope are merged by the same status comparison as a fixed window.
+func mapLimits(data json.RawMessage, quota func(Status, string) Evidence, overage bool) limitSet {
+	var raw []json.RawMessage
+	if json.Unmarshal(data, &raw) != nil {
+		return limitSet{}
+	}
 	var set limitSet
-	for i, r := range raw {
-		var kind struct {
-			Kind string `json:"kind"`
-		}
-		if json.Unmarshal(r, &kind) != nil || (kind.Kind != limitKindWeekly && kind.Kind != limitKindWeeklyScoped) {
-			continue
-		}
+	for _, r := range raw {
 		var l limitEntry
-		if err := json.Unmarshal(r, &l); err != nil {
-			return limitSet{}, fmt.Errorf("limits[%d]: %w", i, err)
+		if json.Unmarshal(r, &l) != nil || (l.Kind != limitKindWeekly && l.Kind != limitKindWeeklyScoped) {
+			continue
 		}
 		m := mappedLimit{evidence: quota(StatusUnknown, ReasonNotReported), hasValue: l.Utilization != nil}
 		m.evidence.Window = WindowWeekly
@@ -460,12 +457,12 @@ func mapLimits(raw []json.RawMessage, quota func(Status, string) Evidence, overa
 			}
 			m.evidence.Scope = Scope{Models: []string{m.label}}
 		}
-		if err := m.evidence.fromWindow(l.Utilization, l.ResetsAt, false, overage); err != nil {
-			return limitSet{}, fmt.Errorf("limits[%d]: %w", i, err)
+		if m.evidence.fromWindow(l.Utilization, l.ResetsAt, false, overage) != nil {
+			continue
 		}
 		set.add(m)
 	}
-	return set, nil
+	return set
 }
 
 // add merges m into the set: a second entry for one window or scope is compared with the first.

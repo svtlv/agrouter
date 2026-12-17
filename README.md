@@ -361,7 +361,7 @@ The `<reason>` in these lines, and the reasons in the selection line's `readines
 | `delegated_model_unverified` | unknown | no model is set and some model has its own quota block |
 | `quota_scope_unmatched` | unknown | a model's own quota block names no catalog model, alias or section; add the label as an alias to place it |
 | `model_uncataloged` | unknown | the child's verified default is not in the catalog and some catalog model has its own quota block; add the default as an alias to place it |
-| `evidence_invalid` | unknown | evidence with a status or window the evaluation does not know |
+| `evidence_invalid` | unknown | evidence with a status or window the evaluation does not know, or two sources that give one window different statuses |
 
 **Note:** a block stops exec; an unknown is one warning under `unknown = allow` and exit `2` under `unknown = block`. `not_subscription` (API-key or other-provider auth) needs no quota windows and is neither.
 
@@ -628,7 +628,7 @@ How agrouter reads that reply. Only one shape was measured: a Max plan reply wit
 | no readable window (both fixed windows null or absent and no mapped `limits` entry, or `rate_limits` null) | unknown, reason `not_reported` | one warning, the run continues | exit `2`, `availability unverified` |
 | both fixed windows null and only `limits` gives the weekly window | the weekly window comes from `limits`; the five-hour window stays unknown, reason `not_reported` | one warning, the run continues | exit `2`, `availability unverified` |
 
-**Note:** the fixed windows (`five_hour`, `seven_day`, `model_scoped`) are the main source. `limits` only fills a gap or cross-checks a window; it never counts a window twice. agrouter assumes each `limits` entry has `kind`, `group`, `utilization`, `resets_at` and, for scoped entries, `display_name`. Only `kind` and `group` were measured. An entry with no `utilization` is an unknown for its window. A used-up window in either source still blocks. A reply missing the `rate_limits_available`, `subscription_type` or `rate_limits` key is `probe_malformed`, not `not_reported`.
+**Note:** the fixed windows (`five_hour`, `seven_day`, `model_scoped`) are the main source. `limits` only fills a gap or cross-checks a window; it never counts a window twice. agrouter assumes each `limits` entry has `kind`, `group`, `utilization`, `resets_at` and, for scoped entries, `display_name`. Only `kind` and `group` were measured. An entry with no `utilization` is an unknown for its window. An entry that does not fit this shape, or a `limits` value that is not an array, is ignored. A used-up window blocks when both sources agree, or when `limits` is the only source for it; when the sources disagree, the window is unknown. A reply missing the `rate_limits_available`, `subscription_type` or `rate_limits` key is `probe_malformed`, not `not_reported`.
 
 ### Migrating from mapped arguments
 

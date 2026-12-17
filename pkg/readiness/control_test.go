@@ -379,10 +379,98 @@ func TestControl_LimitsMerge(t *testing.T) {
 		assert.Empty(t, quota[1].Reason)
 	})
 
-	t.Run("a negative limits utilization is malformed", func(t *testing.T) {
-		r, _ := controlRunPath(t, usageFixture(t, `{`+fixed+`,"limits":[`+weekly(-1)+`]}`), "", nil)
+	// limits is an assumed shape: an entry that does not fit is dropped, it never fails a reply
+	t.Run("a limits entry that does not fit is ignored", func(t *testing.T) {
+		for name, limits := range map[string]string{
+			"negative utilization":          `[` + weekly(-1) + `]`,
+			"utilization of the wrong type": `[{"kind":"weekly_all","utilization":"high"}]`,
+			"unmapped kind with odd fields": `[{"kind":"future_kind","utilization":"odd"}]`,
+			"non-object element":            `[1,"x"]`,
+			"limits is not an array":        `{"kind":"weekly_all","utilization":100}`,
+		} {
+			t.Run(name, func(t *testing.T) {
+				r, _ := controlRunPath(t, usageFixture(t, `{`+fixed+`,"limits":`+limits+`}`), "", nil)
+				quota := evidenceOf(r, DimensionQuota)
+				require.Len(t, quota, 2)
+				assert.Equal(t, StatusAvailable, quota[0].Status)
+				assert.Equal(t, StatusAvailable, quota[1].Status)
+			})
+		}
+	})
+
+	t.Run("a fixed weekly window and a different limits status are unknown and clear the reset", func(t *testing.T) {
+		reply := `{"five_hour":{"utilization":10},"seven_day":{"utilization":20,"resets_at":"2026-10-18T09:00:00Z"},` +
+			`"limits":[` + weekly(100) + `]}`
+		r, _ := controlRunPath(t, usageFixture(t, reply), "", nil)
 		quota := evidenceOf(r, DimensionQuota)
-		require.Len(t, quota, 1)
-		assert.Equal(t, ReasonProbeMalformed, quota[0].Reason)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusUnknown, quota[1].Status)
+		assert.Equal(t, ReasonEvidenceInvalid, quota[1].Reason)
+		assert.True(t, quota[1].ResetAt.IsZero())
+	})
+
+	t.Run("two entries for one window keep the one with a value", func(t *testing.T) {
+		for name, limits := range map[string]string{
+			"value first":  weekly(100) + `,{"kind":"weekly_all"}`,
+			"value second": `{"kind":"weekly_all"},` + weekly(100),
+		} {
+			t.Run(name, func(t *testing.T) {
+				r, _ := controlRunPath(t, usageFixture(t, `{"five_hour":null,"seven_day":null,"limits":[`+limits+`]}`), "", nil)
+				quota := evidenceOf(r, DimensionQuota)
+				require.Len(t, quota, 2)
+				assert.Equal(t, StatusUnavailable, quota[1].Status)
+			})
+		}
+		for name, limits := range map[string]string{
+			"value first":  `{"kind":"weekly_scoped","display_name":"M-2","utilization":100},{"kind":"weekly_scoped","display_name":"m-2"}`,
+			"value second": `{"kind":"weekly_scoped","display_name":"M-2"},{"kind":"weekly_scoped","display_name":"m-2","utilization":100}`,
+		} {
+			t.Run("scoped "+name, func(t *testing.T) {
+				r, _ := controlRunPath(t, usageFixture(t, `{`+fixed+`,"limits":[`+limits+`]}`), "", nil)
+				quota := evidenceOf(r, DimensionQuota)
+				require.Len(t, quota, 3)
+				assert.Equal(t, StatusUnavailable, quota[2].Status)
+			})
+		}
+	})
+}
+
+// the measured shapes keep their exact evidence, not only the absence of a warning
+func TestControl_MeasuredShapes(t *testing.T) {
+	notApplicable := Evidence{Dimension: DimensionQuota, Status: StatusNotApplicable, Check: "usage",
+		Window: WindowFiveHour, ObservedAt: observed}
+	t.Run("max_shape", func(t *testing.T) {
+		r, _ := controlRun(t, "max_shape", "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, notApplicable, quota[0])
+		assert.Equal(t, StatusAvailable, quota[1].Status)
+		assert.Equal(t, WindowWeekly, quota[1].Window)
+	})
+
+	t.Run("limits_unmapped_kind", func(t *testing.T) {
+		r, _ := controlRun(t, "limits_unmapped_kind", "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2, "an unmapped kind adds no evidence")
+		assert.Equal(t, StatusAvailable, quota[0].Status)
+		assert.Equal(t, StatusAvailable, quota[1].Status)
+	})
+
+	t.Run("limits_weekly_only", func(t *testing.T) {
+		r, _ := controlRun(t, "limits_weekly_only", "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusUnknown, quota[0].Status)
+		assert.Equal(t, ReasonNotReported, quota[0].Reason)
+		assert.Equal(t, WindowFiveHour, quota[0].Window)
+		assert.Equal(t, StatusAvailable, quota[1].Status)
+	})
+
+	t.Run("scoped_limits", func(t *testing.T) {
+		r, _ := controlRun(t, "scoped_limits", "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 3)
+		assert.Equal(t, WindowWeekly, quota[2].Window)
+		assert.Len(t, quota[2].Scope.Models, 1)
 	})
 }
