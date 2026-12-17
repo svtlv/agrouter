@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -432,4 +434,80 @@ func TestPosixHelp(t *testing.T) {
 			assert.Equal(t, tt.want, posixHelp(tt.in))
 		})
 	}
+}
+
+func TestParseArgs_PrintConfig(t *testing.T) {
+	t.Run("bare flag keeps the request", func(t *testing.T) {
+		cmd, err := parseArgs([]string{"--print-config"})
+		require.NoError(t, err)
+		assert.True(t, cmd.printConfig)
+		assert.False(t, cmd.version)
+		require.NotNil(t, cmd.req)
+		assert.False(t, cmd.req.APIKey.Set)
+	})
+	t.Run("--api-key stays in the request", func(t *testing.T) {
+		cmd, err := parseArgs([]string{"--print-config", "--api-key", "k"})
+		require.NoError(t, err)
+		assert.True(t, cmd.printConfig)
+		require.NotNil(t, cmd.req)
+		assert.Equal(t, args.Optional{Value: "k", Set: true}, cmd.req.APIKey)
+	})
+	t.Run("--verbose is ignored", func(t *testing.T) {
+		cmd, err := parseArgs([]string{"--verbose", "--print-config"})
+		require.NoError(t, err)
+		assert.True(t, cmd.printConfig)
+	})
+}
+
+func TestParseArgs_PrintConfigErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		argv    []string
+		wantErr string
+	}{
+		{"prompt", []string{"--print-config", "do it"}, "--print-config does not take a prompt"},
+		{"prompt before", []string{"do it", "--print-config"}, "--print-config does not take a prompt"},
+		{"exec", []string{"exec", "--print-config"}, "--print-config does not take exec"},
+		{"exec operand", []string{"exec", "tool-a", "--print-config"}, "--print-config does not take exec"},
+		{"separator in decision mode", []string{"--print-config", "--", "--x"}, `--print-config does not take "--"`},
+		{"empty separator", []string{"--print-config", "--"}, `--print-config does not take "--"`},
+		{"separator with exec", []string{"exec", "--print-config", "--", "x"}, "--print-config does not take exec"},
+		{"-p", []string{"--print-config", "-p", "x"}, "--print-config does not take -p/--prompt/--print"},
+		{"--print", []string{"--print-config", "--print", "x"}, "--print-config does not take -p/--prompt/--print"},
+		{"--prompt-file", []string{"--print-config", "--prompt-file", "f"}, "--print-config does not take --prompt-file"},
+		{"--doc", []string{"--print-config", "--doc", "f"}, "--print-config does not take --doc"},
+		{"--cli", []string{"--print-config", "--cli", "tool-a"}, "--print-config does not take --cli"},
+		{"--model keeps its hint", []string{"--print-config", "--model", "x"}, "--model/-m is not an agrouter option"},
+		{"-m keeps its hint", []string{"--print-config", "-m", "x"}, "--model/-m is not an agrouter option"},
+		{"--effort keeps its hint", []string{"--print-config", "--effort", "x"}, "--effort is not an agrouter option"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			cmd, err := parseArgs(tc.argv)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.wantErr)
+			assert.NotContains(t, err.Error(), "\n")
+			assert.False(t, cmd.printConfig)
+		})
+	}
+}
+
+func TestRun_PrintConfigStartsNoRouting(t *testing.T) {
+	e := newEnv(t)
+	r := e.run([]string{"--print-config"}, nil)
+
+	assert.Equal(t, exitOK, r.code, r.stderr)
+	assert.True(t, json.Valid([]byte(r.stdout)), r.stdout)
+	assert.Empty(t, r.stderr)
+	assert.Empty(t, e.jev.requests())
+	assert.NoFileExists(t, filepath.Join(e.configDir, "config"))
+}
+
+func TestRun_PrintConfigConflictIsUsageError(t *testing.T) {
+	e := newEnv(t)
+	r := e.run([]string{"--print-config", "--", "x"}, nil)
+
+	assert.Equal(t, 2, r.code)
+	assert.Empty(t, r.stdout)
+	assert.Equal(t, "agrouter: --print-config does not take \"--\": it prints the config and exits\n", r.stderr)
 }

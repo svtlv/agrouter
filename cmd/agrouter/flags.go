@@ -61,7 +61,9 @@ type command struct {
 	req     *args.Request
 	help    string // the help text when --help was given
 	version bool
-	verbose bool
+	// printConfig is --print-config: print the merged config as JSON and exit, like --version.
+	printConfig bool
+	verbose     bool
 	// operand is the token right after exec when it is not an option: the CLI to pin if it names an
 	// enabled one, else the positional prompt. The config is needed to tell, so run resolves it.
 	operand string
@@ -100,6 +102,9 @@ func parseArgs(argv []string) (command, error) {
 	if opts.Version {
 		return command{version: true}, nil
 	}
+	if opts.PrintConfig {
+		return parsePrintConfig(req, rest, operand, separator, &seen)
+	}
 	if err := seen.check(req, separator); err != nil {
 		return command{}, err
 	}
@@ -121,6 +126,37 @@ func parseArgs(argv []string) (command, error) {
 		}
 	}
 	return cmd, nil
+}
+
+// parsePrintConfig finishes parsing for --print-config. It runs before seen.check, so a conflicting
+// input names --print-config and not the generic "--" message. --api-key and --verbose stay allowed
+// (the key changes api_key_set; --verbose has no effect). The removed --model/-m/--effort keep their
+// usage error and hint.
+func parsePrintConfig(req *args.Request, rest []string, operand string, separator bool, seen *flagCounts) (command, error) {
+	var conflict string
+	switch {
+	case req.Mode == args.ModeExec:
+		conflict = "exec"
+	case separator:
+		conflict = `"--"`
+	case len(rest) > 0 || operand != "":
+		conflict = "a prompt"
+	case seen.prompt > 0:
+		conflict = "-p/--prompt/--print"
+	case seen.promptFile > 0:
+		conflict = "--prompt-file"
+	case len(req.Docs) > 0:
+		conflict = "--doc"
+	case seen.cli:
+		conflict = "--cli"
+	}
+	if conflict != "" {
+		return command{}, fmt.Errorf("--print-config does not take %s: it prints the config and exits", conflict)
+	}
+	if err := seen.check(req, false); err != nil {
+		return command{}, err
+	}
+	return command{printConfig: true, req: req}, nil
 }
 
 // errPositionals is the usage error for a second positional argument.
@@ -164,6 +200,8 @@ type flagSet struct {
 	CLI     func(string) `long:"cli" value-name:"NAME" unquote:"false" description:"restrict routing to one CLI; with exec, pins the CLI to run, like the CLI right after exec"`
 	APIKey  func(string) `long:"api-key" value-name:"KEY" unquote:"false" description:"the routing classifier's API key, overriding the selected provider's [classifier.<provider>] api_key; empty clears it (env AGROUTER_CLASSIFIER_API_KEY)"`
 	Version bool         `long:"version" description:"print agrouter's version and exit"`
+
+	PrintConfig bool `long:"print-config" description:"print the merged config (providers, CLIs, models, efforts, config files; no key or url) as JSON and exit"`
 
 	Prompt     func(string) `short:"p" long:"prompt" value-name:"TEXT" unquote:"false" description:"the prompt, before the positional prompt, --prompt-file and stdin"`
 	Print      func(string) `long:"print" value-name:"TEXT" unquote:"false" description:"the same as -p TEXT"`
