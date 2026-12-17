@@ -76,10 +76,10 @@ Open question 6 (README or `--help`?): settled as "help for flags, README for po
 
 ### Task 4: Verify acceptance criteria
 
-- [ ] run `make test` and confirm it passes
-- [ ] run `make lint` (golangci-lint v2.14.0) and confirm it passes; `plugin_test.go` has no build tags, so also run lint with `GOOS=linux` and `GOOS=darwin` and with `--build-tags=eval` as CLAUDE.md asks, and record the results
-- [ ] verify the plugin check test covers: valid front matter, required headings, no catalog name, no key-like text, every named flag in `--help`, every README anchor present (skill and references), every named skill has a folder
-- [ ] verify coverage stays at 80%+ for `cmd/agrouter`
+- [x] run `make test` and confirm it passes (make test passes, total coverage 97.3%)
+- [x] run `make lint` (golangci-lint v2.14.0) and confirm it passes; `plugin_test.go` has no build tags, so also run lint with `GOOS=linux` and `GOOS=darwin` and with `--build-tags=eval` as CLAUDE.md asks, and record the results (0 issues for default, GOOS=linux, GOOS=darwin and --build-tags=eval)
+- [x] verify the plugin check test covers: valid front matter, required headings, no catalog name, no key-like text, every named flag in `--help`, every README anchor present (skill and references), every named skill has a folder
+- [x] verify coverage stays at 80%+ for `cmd/agrouter` (cmd/agrouter 97.4%)
 
 ### Task 5: Update documentation
 
