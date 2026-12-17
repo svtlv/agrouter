@@ -15,7 +15,12 @@ pkg/classifier/        # hand-written HTTP client for the routing classifier (ur
 pkg/router/            # eligibility, complexity stage (--doc), staged routing (cli -> model -> effort), classifier questions, chunk fan-out and pooling, cannot-decide policy
 pkg/runner/            # child process, stdin replay, Windows Job Objects, .cmd quoting; bounded prompt-free probes (own process group / Job Object, response limit)
 pkg/readiness/         # exec-only availability: executable lookup, prompt-free probes (json-helper, SDK control usage, JSON-RPC rate limits), evidence evaluation against options
+plugin/                # agent plugin read by Claude Code and Codex: two manifests (`.claude-plugin/`, `.codex-plugin/`) and the skills in `skills/`
+.claude-plugin/        # Claude Code marketplace file (`marketplace.json`) that points at `plugin/`
+.agents/plugins/       # Codex marketplace file (`marketplace.json`) that points at `plugin/`
 ```
+
+The plugin check test (`cmd/agrouter/plugin_test.go`) guards the manifests, the marketplaces and the skill text. Plugin files hold no catalog names and no keys. The plugin version has no link to the release tag.
 
 Dependencies point one way: `classifier` <- `config` <- `catalog` <- `router` (`config` imports `classifier` only for provider names and capabilities: `Providers()`, `SupportsLongContext`); `config`, `catalog`, `runner` <- `readiness` (which never imports `router` or `classifier`); `prompt` depends on nothing internal; `cmd/agrouter` wires everything.
 
