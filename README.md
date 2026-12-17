@@ -617,6 +617,19 @@ printf '%s\n' \
 
 Each request gets one `control_response` line with the same `request_id`; the second holds the subscription windows.
 
+How agrouter reads that reply. Only one shape was measured: a Max plan reply with `five_hour` null, `seven_day` set and a `limits` array. agrouter makes no claim about other plans. Every rule below applies to the reply fields, not to a plan name. Each case has its effect under `unknown = allow` and under `unknown = block`:
+
+| Reply | Result | `unknown = allow` | `unknown = block` |
+|---|---|---|---|
+| a window is null or absent and the other fixed window has a value | that window is `not_applicable` (empty reason, no table row above); the other window gives the verdict | no warning when the other window is verified | same: no exit `2` |
+| a fixed window is null or absent, and `limits` has a matching entry (`weekly_all` for the weekly window, `weekly_scoped` for a model-scoped weekly window) | `limits` fills the gap | the filled window counts as evidence | same |
+| a fixed window and `limits` describe the same window with different statuses | that window is unknown, reason `evidence_invalid` | one warning, the run continues | exit `2`, `availability unverified` |
+| a `limits` entry of another `kind`, or a scoped entry with no `display_name` | ignored: it makes no evidence and changes no verdict | no effect | no effect |
+| no readable window (both fixed windows null or absent and no mapped `limits` entry, or `rate_limits` null) | unknown, reason `not_reported` | one warning, the run continues | exit `2`, `availability unverified` |
+| both fixed windows null and only `limits` gives the weekly window | the weekly window comes from `limits`; the five-hour window stays unknown, reason `not_reported` | one warning, the run continues | exit `2`, `availability unverified` |
+
+**Note:** the fixed windows (`five_hour`, `seven_day`, `model_scoped`) are the main source. `limits` only fills a gap or cross-checks a window; it never counts a window twice. agrouter assumes each `limits` entry has `kind`, `group`, `utilization`, `resets_at` and, for scoped entries, `display_name`. Only `kind` and `group` were measured. An entry with no `utilization` is an unknown for its window. A used-up window in either source still blocks. A reply missing the `rate_limits_available`, `subscription_type` or `rate_limits` key is `probe_malformed`, not `not_reported`.
+
 ### Migrating from mapped arguments
 
 agrouter no longer translates child options. Pass them after `--` with exec instead.

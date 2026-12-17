@@ -99,11 +99,11 @@ Fix the Claude usage probe so a Max-shaped reply (five_hour null, seven_day set,
 - Create: `docs/backlog/capture-the-ultra-usage-reply.md`
 - Modify: `docs/backlog/README.md`
 
-- [ ] README reason table and prose: describe each case and its effect under `unknown = allow` and `unknown = block`: a null window beside a valid window (not applicable for that window, empty reason, no new table row), `limits` filling a gap, a source conflict (`evidence_invalid`), an unmapped kind (ignored), and a reply with no readable window (`not_reported`, blocks under `block`). The README must describe only the measured Max shape and the rules; it must not claim Pro, Team or Enterprise behavior
-- [ ] remove the old backlog file and its README line
-- [ ] add one backlog item that follows the `workflow:backlog` format: front matter `worth: yes`, `where: pkg/readiness/control.go`, `added: 2026-12-17`, then a title and body. It asks for a manual prompt-free read of the Ultra `get_usage` reply and says to add `no_subscription_windows` only if a real positive signal appears; it must not hold account data
-- [ ] add its README line under the `## worth: yes` heading of `docs/backlog/README.md`, in the same format as the other lines
-- [ ] run `make test` - must pass before task 5
+- [x] README reason table and prose: describe each case and its effect under `unknown = allow` and `unknown = block`: a null window beside a valid window (not applicable for that window, empty reason, no new table row), `limits` filling a gap, a source conflict (`evidence_invalid`), an unmapped kind (ignored), and a reply with no readable window (`not_reported`, blocks under `block`). The README must describe only the measured Max shape and the rules; it must not claim Pro, Team or Enterprise behavior
+- [x] remove the old backlog file and its README line
+- [x] add one backlog item that follows the `workflow:backlog` format: front matter `worth: yes`, `where: pkg/readiness/control.go`, `added: 2026-12-17`, then a title and body. It asks for a manual prompt-free read of the Ultra `get_usage` reply and says to add `no_subscription_windows` only if a real positive signal appears; it must not hold account data
+- [x] add its README line under the `## worth: yes` heading of `docs/backlog/README.md`, in the same format as the other lines
+- [x] run `make test` - must pass before task 5
 
 ### Task 5: Verify acceptance criteria
 
