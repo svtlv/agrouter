@@ -1,6 +1,6 @@
 ---
 name: agrouter
-description: Use to explain how agrouter routes a prompt to a coding CLI, model and effort level, to show the configured routing with `agrouter --print-config`, or to run a routing decision after the user agrees. Suggests an update when a newer release exists. Starts agrouter-setup when agrouter is missing or the user wants to install, update or configure it.
+description: Use to explain how agrouter routes a prompt to a coding CLI, model and effort level, to show the configured routing with `agrouter --print-config`, or to run a routing decision after the user agrees. Suggests an update when a newer release exists. Starts agrouter-setup when agrouter is missing or not configured, or the user wants to install, update or reconfigure it.
 ---
 
 # agrouter
@@ -15,9 +15,15 @@ Do this check first, before you ask the user anything. Run `agrouter --print-con
 
 - `agrouter` is not on the path.
 - `--print-config` fails.
-- Every entry in `config_files` has `found` set to `false` and `api_key_set` is `false`.
+- `api_key_set` is `false`. Without a classifier key, agrouter cannot route.
 
-When none is true, agrouter is ready. Do not start setup and do not mention it. Do the update check in the next section.
+When none is true, agrouter is installed and configured. A missing config file is no problem then, because the built-in defaults apply. Do not start setup on your own. Start it only when the user wants to reconfigure:
+
+- The request asks to change the configuration: start `agrouter-setup` for that change.
+- The request asks for something else: the user does not want to reconfigure. Do not ask about it.
+- There is no request: the menu below offers it.
+
+Then do the update check in the next section.
 
 When setup is needed, tell the user the reason in one sentence. Then start the `agrouter-setup` skill at once: load it by name, or read [its SKILL.md](../agrouter-setup/SKILL.md) and follow it. Do not only name it. That skill asks for a clear yes before each install command and each write.
 
@@ -37,13 +43,13 @@ Say nothing and continue when the versions are equal, when the installed version
 
 ## When to use
 
-Ask the user what they want. Skip the question when the request already says it. Offer these choices:
+Ask the user what they want. Skip the question when the request already says it. When agrouter is configured, say so in one line before the choices: name the classifier provider, the enabled CLIs and the `config_files` found, from `agrouter --print-config`. Offer these choices:
 
 1. Explain how agrouter works.
 2. Show the configured routing.
 3. Run a routing decision for a prompt.
 4. Run a prompt through exec mode.
-5. Install, update or configure agrouter. Start the `agrouter-setup` skill for this choice, as the missing install section says.
+5. Reconfigure or update agrouter. Start the `agrouter-setup` skill for this choice.
 
 Then do only the chosen task. Ask again when the answer is unclear.
 

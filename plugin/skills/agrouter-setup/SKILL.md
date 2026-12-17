@@ -24,7 +24,9 @@ Linux packages, release archives and Go are not run by this skill. Link the user
 
 Run `agrouter --print-config`. It needs no key and sends no request. List the enabled CLIs, their models, their efforts and the selected classifier provider from the JSON. Use only names from the JSON.
 
-Ask the user these questions, one at a time:
+If agrouter is already configured (`api_key_set` is `true`), show the current values first. Ask the user what they want to change, and ask only the questions below that fit. Keep all other values. If the user wants no change, write nothing and stop.
+
+Otherwise, ask the user these questions, one at a time:
 
 1. Which CLIs does this repository need?
 2. Which models does it need for each CLI? A model keeps the efforts that its `efforts` list names. Efforts are not turned off one by one.

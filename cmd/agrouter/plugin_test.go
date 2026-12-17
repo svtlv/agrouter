@@ -825,6 +825,8 @@ func TestPlugin_SkillStartsSetup(t *testing.T) {
 	section, rest, ok := strings.Cut(rest, "\n## Update check\n")
 	require.True(t, ok, "the skill has no update check section")
 	assert.Contains(t, section, "--print-config")
+	assert.Contains(t, section, "`api_key_set` is `false`", "a missing key means not configured")
+	assert.Contains(t, section, "reconfigure", "a configured install starts setup only for a reconfigure")
 	assert.Contains(t, section, "(../agrouter-setup/SKILL.md)")
 	assert.FileExists(t, repoPath(setupSkillDir+"/SKILL.md"))
 
@@ -842,6 +844,7 @@ func TestPlugin_SkillStartsSetup(t *testing.T) {
 	assert.True(t, strings.HasPrefix(menu, "When to use\n"), "the checks come right before the menu")
 	menu, _, _ = strings.Cut(menu, "\n## ")
 	assert.Contains(t, menu, "`agrouter-setup`", "the menu offers setup")
+	assert.Contains(t, menu, "Reconfigure", "the menu offers a reconfigure")
 }
 
 func TestPlugin_SkillHeadingMatcher(t *testing.T) {
