@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/svtlv/agrouter/pkg/classifier"
 	"github.com/svtlv/agrouter/pkg/config"
 	"github.com/svtlv/agrouter/pkg/config/defaults"
 )
@@ -104,7 +105,11 @@ func TestPrintConfig_TopLevelFields(t *testing.T) {
 	assert.Equal(t, cfg.Classifier.Model, cl["model"])
 	assert.EqualValues(t, cfg.Classifier.RequestTokens, cl["request_tokens"])
 	assert.InDelta(t, cfg.Classifier.BytesPerToken, cl["bytes_per_token"], 0.0001)
-	assert.Contains(t, cl, "long_context", "the default provider has the mode")
+	if classifier.SupportsLongContext(cfg.Classifier.Provider) {
+		assert.Contains(t, cl, "long_context")
+	} else {
+		assert.NotContains(t, cl, "long_context")
+	}
 	assert.ElementsMatch(t, []string{"classifier_provider", "timeout", "routing_policy", "complexity_policy",
 		"log_dir", "classifier", "api_key_set", "clis", "config_files"}, mapKeys(out))
 }

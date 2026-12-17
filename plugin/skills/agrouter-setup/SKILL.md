@@ -1,6 +1,6 @@
 ---
 name: agrouter-setup
-description: Use to install agrouter with the user's consent, to configure agrouter for this repository (CLIs, models, efforts, classifier provider, request policies) and to tell the user how to place the classifier key outside the chat.
+description: Use to install agrouter with the user's consent, to configure agrouter for this repository (CLIs, models, classifier provider, request policies) and to tell the user how to place the classifier key outside the chat.
 ---
 
 # agrouter-setup
@@ -11,7 +11,7 @@ Work in this order: install, catalog, key, diff and write, final check. Ask befo
 
 ## Install with consent
 
-1. Run `agrouter --version`. If it prints a version, agrouter is installed. Ask the user if they want to update it. If not, go to the next section.
+1. Run `agrouter --version`. If it prints a version, agrouter is installed. Ask the user if they want to update it. If not, go to the next section. For Homebrew, an update uses the commands in the Homebrew section of the README: tell the user to run them.
 2. Detect the operating system. Windows uses `install-windows.ps1`. macOS or Linux with `brew` on the path uses Homebrew. Other macOS or Linux uses `install.sh`.
 3. Print the exact command for that installer from [references/install.md](references/install.md). Show it as it is.
 4. Tell the user that they can read the script first. The scripts are `scripts/install.sh` and `scripts/install-windows.ps1` in the repository. Tell the user that they can run the command themselves.
@@ -27,11 +27,11 @@ Run `agrouter --print-config`. It needs no key and sends no request. List the en
 Ask the user these questions, one at a time:
 
 1. Which CLIs does this repository need?
-2. Which models and which efforts does it need for each CLI?
+2. Which models does it need for each CLI? A model keeps the efforts that its `efforts` list names. Efforts are not turned off one by one.
 3. Which classifier provider does it use?
 4. Does it need other request policies? These are `timeout`, `request_tokens`, `bytes_per_token`, `routing_policy` and `complexity_policy`.
 
-Turn off the entries that the user does not need with the `enabled` key. Do not add or rename entries. Read [references/config-keys.md](references/config-keys.md) to explain each key. The policy text is in the README sections [Classifier](https://github.com/svtlv/agrouter/blob/master/README.md#classifier), [Request size](https://github.com/svtlv/agrouter/blob/master/README.md#request-size) and [Configuration](https://github.com/svtlv/agrouter/blob/master/README.md#configuration).
+Turn off the CLIs and models that the user does not need with the `enabled` key. Do not add or rename entries. Read [references/config-keys.md](references/config-keys.md) to explain each key. The policy text is in the README sections [Classifier](https://github.com/svtlv/agrouter/blob/master/README.md#classifier), [Request size](https://github.com/svtlv/agrouter/blob/master/README.md#request-size) and [Configuration](https://github.com/svtlv/agrouter/blob/master/README.md#configuration).
 
 ## Key placement outside the chat
 
@@ -61,7 +61,6 @@ classifier.*.bytes_per_token
 classifier.*.long_context
 cli.*.enabled
 model.*.enabled
-effort.*.enabled
 ```
 
 The allowlist has no url and no key. Never write them. See [the example config](references/example-config.ini).

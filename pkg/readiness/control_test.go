@@ -409,6 +409,29 @@ func TestControl_LimitsMerge(t *testing.T) {
 		assert.True(t, quota[1].ResetAt.IsZero())
 	})
 
+	t.Run("a limits entry without a value does not fill or conflict with the weekly window", func(t *testing.T) {
+		// null seven_day beside a measured five_hour: the valueless limits entry fills the gap as unknown
+		r, _ := controlRunPath(t, usageFixture(t, `{"five_hour":{"utilization":10},"seven_day":null,`+
+			`"limits":[{"kind":"weekly_all"}]}`), "", nil)
+		quota := evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusUnknown, quota[1].Status)
+		assert.Equal(t, ReasonNotReported, quota[1].Reason)
+
+		// the same reply without the limits entry says the window does not apply
+		r, _ = controlRunPath(t, usageFixture(t, `{"five_hour":{"utilization":10},"seven_day":null}`), "", nil)
+		quota = evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusNotApplicable, quota[1].Status)
+
+		// a measured seven_day is not cross-checked against a valueless limits entry
+		r, _ = controlRunPath(t, usageFixture(t, `{"five_hour":{"utilization":10},"seven_day":{"utilization":20},`+
+			`"limits":[{"kind":"weekly_all"}]}`), "", nil)
+		quota = evidenceOf(r, DimensionQuota)
+		require.Len(t, quota, 2)
+		assert.Equal(t, StatusAvailable, quota[1].Status)
+	})
+
 	t.Run("two entries for one window keep the one with a value", func(t *testing.T) {
 		for name, limits := range map[string]string{
 			"value first":  weekly(100) + `,{"kind":"weekly_all"}`,

@@ -30,15 +30,16 @@ Read [the Request size section](https://github.com/svtlv/agrouter/blob/master/RE
 
 ## Turn entries on or off
 
-The `enabled` key exists in three kinds of section: a CLI, a model and an effort. It is the only catalog change the skill makes. The skill never adds or renames an entry.
+The `enabled` key exists in two kinds of section: a CLI and a model. It is the only catalog change the skill makes. The skill never adds or renames an entry.
 
 | Section | Example header |
 |---|---|
 | CLI | `[cli.<name>]` |
 | Model | `[model.<name>]` |
-| Effort | `[effort.<cli>.<level>]` |
 
 Take every name from `agrouter --print-config`. Do not guess a name.
+
+An effort is not turned off with `enabled`. A model offers the efforts in its own `efforts` list, so the skill cannot narrow efforts. Tell the user to edit the list by hand if they need it.
 
 ## The key setting
 
