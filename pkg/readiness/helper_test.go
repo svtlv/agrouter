@@ -78,3 +78,37 @@ func TestParseHelper_Malformed(t *testing.T) {
 		})
 	}
 }
+
+func TestParseHelper_NotApplicableWindow(t *testing.T) {
+	const schema = `"schema":"agrouter.readiness/v1"`
+	opts, models := evalFixture(t)
+	tests := []struct {
+		name string
+		in   string
+		warn string
+	}{
+		{name: "window beside an unknown window is not available",
+			in:   `{` + schema + `,"quota":[{"window":"five_hour","status":"not_applicable"},{"window":"weekly","status":"unknown"}]}`,
+			warn: ReasonNotReported},
+		{name: "window beside an available window is available",
+			in: `{` + schema + `,"quota":[{"window":"five_hour","status":"not_applicable"},{"window":"weekly","status":"available"}]}`},
+		{name: "window alone leaves the other window unchecked",
+			in:   `{` + schema + `,"quota":[{"window":"five_hour","status":"not_applicable"}]}`,
+			warn: ReasonWindowNotChecked},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			evidence, _, err := parseHelper([]byte(tt.in), "c", observed)
+			require.NoError(t, err)
+			ev := Evaluate(Report{CLI: "tool-a", Evidence: evidence}, opts, models, "allow", evalNow)
+			assert.Equal(t, tt.warn, ev.Unknown)
+			assert.Empty(t, ev.Excluded)
+		})
+	}
+
+	// an account-scope not_applicable without a window (the shape rpc.go emits) still needs no windows
+	rpcShape := []Evidence{{Dimension: DimensionQuota, Status: StatusNotApplicable, Reason: ReasonNotSubscription, Check: "c", ObservedAt: observed}}
+	ev := Evaluate(Report{CLI: "tool-a", Evidence: rpcShape}, opts, models, "allow", evalNow)
+	assert.Empty(t, ev.Unknown)
+	assert.Empty(t, ev.Excluded)
+}

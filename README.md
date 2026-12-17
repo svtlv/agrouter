@@ -596,7 +596,7 @@ description = The example CLI's large model.
 }
 ```
 
-**Note:** `status` is `available`, `unavailable`, `unknown` or `not_applicable` (for example quota under API-key auth). `window` is `five_hour` or `weekly`; `models` scopes a window to some models (matched against model names, sections and aliases, ignoring case); `reason` is an optional lowercase code. `defaults` are what the child would use without selection flags; leave a value `null` when unknown. Output that does not match this schema, extra fields included, is unknown (`probe_malformed`).
+**Note:** `status` is `available`, `unavailable`, `unknown` or `not_applicable`. A quota entry with `not_applicable` and a `window` verifies that window only: the other window still needs its own evidence. A quota entry with `not_applicable` and no `window` means the whole quota does not apply (for example quota under API-key auth). `window` is `five_hour` or `weekly`; `models` scopes a window to some models (matched against model names, sections and aliases, ignoring case); `reason` is an optional lowercase code. `defaults` are what the child would use without selection flags; leave a value `null` when unknown. Output that does not match this schema, extra fields included, is unknown (`probe_malformed`).
 
 Limitations:
 
