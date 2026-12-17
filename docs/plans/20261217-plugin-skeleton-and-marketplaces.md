@@ -75,11 +75,11 @@ Decisions for the open questions:
 
 ### Task 3: Verify acceptance criteria
 
-- [ ] run `make test` and `make lint`; check `GOOS=linux` and `GOOS=darwin` lint, and `GOOS=windows go vet ./cmd/agrouter` for the new test file
-- [ ] confirm that the `make test` coverage output still passes the 80% rule per package (the change adds test code only, so do not add a separate coverage target for `cmd/agrouter`)
-- [ ] confirm the CI matrix in `.github/workflows/ci.yml` runs `make test` on the three systems, so the check test runs there with no CI change
-- [ ] run `claude plugin validate ./plugin` and `claude plugin validate .` if the `claude` CLI is present; record the output, or the reason it was skipped, in the progress file
-- [ ] confirm `git status` shows only the files listed in this plan (`.gitattributes` is not changed)
+- [x] run `make test` and `make lint`; check `GOOS=linux` and `GOOS=darwin` lint, and `GOOS=windows go vet ./cmd/agrouter` for the new test file
+- [x] confirm that the `make test` coverage output still passes the 80% rule per package (the change adds test code only, so do not add a separate coverage target for `cmd/agrouter`)
+- [x] confirm the CI matrix in `.github/workflows/ci.yml` runs `make test` on the three systems, so the check test runs there with no CI change
+- [x] run `claude plugin validate ./plugin` and `claude plugin validate .` if the `claude` CLI is present; record the output, or the reason it was skipped, in the progress file (both validations passed; only advice about icon and README install line)
+- [x] confirm `git status` shows only the files listed in this plan (`.gitattributes` is not changed)
 
 ### Task 4: Update documentation
 
