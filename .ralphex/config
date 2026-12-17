@@ -111,7 +111,7 @@ codex_sandbox = read-only
 # none: skip external review entirely
 # note: codex_enabled = false is treated as external_review_tool = none for backward compat
 # default: codex
-external_review_tool = codex
+external_review_tool = none
 
 # custom_review_script: path to custom review script
 # only used when external_review_tool = custom
