@@ -152,13 +152,13 @@ In Codex, add the same clone with the plugin command:
 codex plugin marketplace add <path to a local clone>
 ```
 
-After this change is on public `master`, you can add the marketplace from GitHub instead:
+The `svtlv/agrouter` form needs the repository to be public:
 
 ```text
 /plugin marketplace add svtlv/agrouter
 ```
 
-The `svtlv/agrouter` form works only after this change is on public `master`. The two skills in the plugin are placeholders until a later story fills them in.
+The plugin is not part of the release archives or packages. It does not install the `agrouter` executable; see [Install](#install). The two skills in the plugin are placeholders and give no guidance yet.
 
 ## Usage
 

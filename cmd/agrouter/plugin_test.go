@@ -66,10 +66,9 @@ const (
 )
 
 var (
-	keySkPattern     = regexp.MustCompile(`sk-[A-Za-z0-9]+`)
+	keySkPattern     = regexp.MustCompile(`\bsk-[A-Za-z0-9]+`)
 	keyAssignPattern = regexp.MustCompile(`(?i)api_key\s*=\s*\S+`)
-	tokenRunPattern  = regexp.MustCompile(`[A-Za-z0-9/.\-]{32,}`)
-	pureAlnumPattern = regexp.MustCompile(`^[A-Za-z0-9]+$`)
+	tokenRunPattern  = regexp.MustCompile(`[A-Za-z0-9]{32,}`)
 	hasLetterPattern = regexp.MustCompile(`[A-Za-z]`)
 	hasDigitPattern  = regexp.MustCompile(`\d`)
 )
@@ -122,18 +121,6 @@ func pluginTextFiles(t *testing.T) []string {
 	return files
 }
 
-// pluginSkillFiles lists the SKILL.md files under plugin/.
-func pluginSkillFiles(t *testing.T) []string {
-	t.Helper()
-	var skills []string
-	for _, f := range pluginFiles(t) {
-		if filepath.Base(f) == "SKILL.md" {
-			skills = append(skills, f)
-		}
-	}
-	return skills
-}
-
 // catalogNamePattern builds a whole-word, case-insensitive matcher for every catalog name in cfg.
 func catalogNamePattern(t *testing.T, cfg *config.Config) *regexp.Regexp {
 	t.Helper()
@@ -165,7 +152,7 @@ func catalogNamePattern(t *testing.T, cfg *config.Config) *regexp.Regexp {
 }
 
 // keyLike reports a key-like string in text: an sk- token, an api_key assignment with a value,
-// or a 32+ character run of letters and digits with at least one of each.
+// or a run of 32+ letters and digits with at least one of each, whatever surrounds it.
 func keyLike(text string) (string, bool) {
 	if m := keySkPattern.FindString(text); m != "" {
 		return m, true
@@ -174,7 +161,7 @@ func keyLike(text string) (string, bool) {
 		return m, true
 	}
 	for _, run := range tokenRunPattern.FindAllString(text, -1) {
-		if pureAlnumPattern.MatchString(run) && hasLetterPattern.MatchString(run) && hasDigitPattern.MatchString(run) {
+		if hasLetterPattern.MatchString(run) && hasDigitPattern.MatchString(run) {
 			return run, true
 		}
 	}
@@ -308,10 +295,8 @@ func TestPlugin_NoCatalogNames(t *testing.T) {
 	}
 }
 
-func TestPlugin_NoKeysInSkills(t *testing.T) {
-	skills := pluginSkillFiles(t)
-	require.NotEmpty(t, skills)
-	for _, f := range skills {
+func TestPlugin_NoKeys(t *testing.T) {
+	for _, f := range pluginTextFiles(t) {
 		if hit, ok := keyLike(string(readRepoFile(t, f))); ok {
 			t.Errorf("%s holds a key-like string: %q", f, hit)
 		}
@@ -322,6 +307,15 @@ func TestPlugin_NoCarriageReturns(t *testing.T) {
 	for _, f := range pluginTextFiles(t) {
 		assert.NotContains(t, string(readRepoFile(t, f)), "\r", f)
 	}
+}
+
+func TestPlugin_ReadmeInstallCommandNamesMarketplace(t *testing.T) {
+	var manifest pluginManifest
+	readRepoJSON(t, claudeManifestPath, &manifest)
+	var market claudeMarketplace
+	readRepoJSON(t, claudeMarketPath, &market)
+	readme := string(readRepoFile(t, "README.md"))
+	assert.Contains(t, readme, "/plugin install "+manifest.Name+"@"+market.Name)
 }
 
 func TestPlugin_CatalogNameMatcher(t *testing.T) {
@@ -368,6 +362,9 @@ func TestPlugin_KeyLikeMatcher(t *testing.T) {
 		{"32 digits only", strings.Repeat("1", 32), false},
 		{"long path", "https://example.com/" + strings.Repeat("ab1/", 15), false},
 		{"long dashed name", strings.Repeat("ab1-", 15) + "x", false},
+		{"token next to a slash", "path/" + strings.Repeat("a1", 16) + "/end", true},
+		{"token next to a dash", "key-" + strings.Repeat("a1", 16) + "-end", true},
+		{"sk inside a word", "a task-based, risk-free disk-usage plan", false},
 		{"api key without value", "set the api_key option", false},
 		{"plain text", "Placeholder skill. The full text comes in a later story.", false},
 	}
