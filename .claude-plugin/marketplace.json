@@ -1,0 +1,14 @@
+{
+  "name": "svtlv-agrouter",
+  "owner": {
+    "name": "svtlv"
+  },
+  "description": "Plugins for the agrouter prompt router",
+  "plugins": [
+    {
+      "name": "agrouter",
+      "source": "./plugin",
+      "description": "Route a prompt to the best coding CLI, model and effort level"
+    }
+  ]
+}
