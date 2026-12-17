@@ -66,18 +66,18 @@ Fix the Claude usage probe so a Max-shaped reply (five_hour null, seven_day set,
 
 **Files not created:** no separate jsonl for `limits` empty, absent, null or unmapped-only. They give the same result as `missing_windows.jsonl`, so one table-driven case builds each reply inline.
 
-- [ ] add `Limits []limitEntry` to `rateLimits` (fields `kind`, `group`, `utilization`, `resets_at`, `display_name`); read only these; ignore every other key. Unmapped entries are dropped before any evidence is built
-- [ ] window rule: apply the settled window rule (empty `Reason`, window name set, only a non-null fixed utilization on the other window proves it)
-- [ ] source rule: fill a null or absent window from the mapped `limits` entry (`weekly_all` to weekly; `weekly_scoped` to a model-scoped weekly entry). Never add a second evidence entry for one window or scope
-- [ ] agreement and conflict: cross-check a present fixed window against a mapped `limits` entry with the settled status comparison; a difference gives that window unknown with `evidence_invalid`
-- [ ] scoped match: compare trimmed labels with `strings.EqualFold`; no match fills a new scoped entry, also when `model_scoped` is empty
-- [ ] unmapped kinds: ignore them; they make no evidence. A reply with only unmapped kinds and no readable window stays `not_reported`
-- [ ] do NOT add a `no_subscription_windows` reason; every reply with no readable window stays `not_reported` (Q2)
-- [ ] add `TestControl_Evidence` cases: `max_shape` (five_hour `not_applicable` with empty reason, weekly available, auth available), `limits_unmapped_kind`, `scoped_limits`, and `limits_weekly_only` (five_hour unknown `not_reported`, weekly available from `limits`)
-- [ ] add `TestControl_Unknown` cases: `limits_conflict` (`evidence_invalid`), `rate_limits_null_available` (`not_reported`), `no_windows_marker_missing` (`probe_malformed`, because `usageEvidence` rejects a missing `rate_limits_available` key), and one table-driven case that builds the `missing_windows` reply inline with `limits` empty, absent, null and holding only an unmapped kind (all `not_reported`); write each inline reply into a new `t.TempDir()` folder
-- [ ] add a case with `model_scoped` present and non-empty plus a case-different `weekly_scoped` label to prove the cross-check path (agreement keeps one entry; a different status gives `evidence_invalid`)
-- [ ] confirm the existing fixtures (including `"limits":[]`, `missing_windows`, `model_scoped`) still pass unchanged
-- [ ] run `go test ./pkg/readiness` - must pass before task 3
+- [x] add `Limits []limitEntry` to `rateLimits` (fields `kind`, `group`, `utilization`, `resets_at`, `display_name`); read only these; ignore every other key. Unmapped entries are dropped before any evidence is built
+- [x] window rule: apply the settled window rule (empty `Reason`, window name set, only a non-null fixed utilization on the other window proves it)
+- [x] source rule: fill a null or absent window from the mapped `limits` entry (`weekly_all` to weekly; `weekly_scoped` to a model-scoped weekly entry). Never add a second evidence entry for one window or scope
+- [x] agreement and conflict: cross-check a present fixed window against a mapped `limits` entry with the settled status comparison; a difference gives that window unknown with `evidence_invalid`
+- [x] scoped match: compare trimmed labels with `strings.EqualFold`; no match fills a new scoped entry, also when `model_scoped` is empty
+- [x] unmapped kinds: ignore them; they make no evidence. A reply with only unmapped kinds and no readable window stays `not_reported`
+- [x] do NOT add a `no_subscription_windows` reason; every reply with no readable window stays `not_reported` (Q2)
+- [x] add `TestControl_Evidence` cases: `max_shape` (five_hour `not_applicable` with empty reason, weekly available, auth available), `limits_unmapped_kind`, `scoped_limits`, and `limits_weekly_only` (five_hour unknown `not_reported`, weekly available from `limits`)
+- [x] add `TestControl_Unknown` cases: `limits_conflict` (`evidence_invalid`), `rate_limits_null_available` (`not_reported`), `no_windows_marker_missing` (`probe_malformed`, because `usageEvidence` rejects a missing `rate_limits_available` key), and one table-driven case that builds the `missing_windows` reply inline with `limits` empty, absent, null and holding only an unmapped kind (all `not_reported`); write each inline reply into a new `t.TempDir()` folder (note: `limits_conflict` and `rate_limits_null_available` sit in `TestControl_Evidence`, because their quota evidence is not a single entry or their defaults are verified; the inline no-readable-window cases sit in `TestControl_NoReadableWindow`)
+- [x] add a case with `model_scoped` present and non-empty plus a case-different `weekly_scoped` label to prove the cross-check path (agreement keeps one entry; a different status gives `evidence_invalid`)
+- [x] confirm the existing fixtures (including `"limits":[]`, `missing_windows`, `model_scoped`) still pass unchanged
+- [x] run `go test ./pkg/readiness` - must pass before task 3
 
 ### Task 3: End-to-end exit codes for the new fixtures
 

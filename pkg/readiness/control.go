@@ -259,10 +259,11 @@ type usageReply struct {
 }
 
 type rateLimits struct {
-	FiveHour    *usageWindow   `json:"five_hour"`
-	SevenDay    *usageWindow   `json:"seven_day"`
-	ModelScoped []scopedWindow `json:"model_scoped"`
-	ExtraUsage  *extraUsage    `json:"extra_usage"`
+	FiveHour    *usageWindow      `json:"five_hour"`
+	SevenDay    *usageWindow      `json:"seven_day"`
+	ModelScoped []scopedWindow    `json:"model_scoped"`
+	ExtraUsage  *extraUsage       `json:"extra_usage"`
+	Limits      []json.RawMessage `json:"limits"` // decoded per entry, see limitEntry
 }
 
 type usageWindow struct {
@@ -277,14 +278,43 @@ type scopedWindow struct {
 	ResetsAt    *string  `json:"resets_at"`
 }
 
+// limitEntry is one entry of the reply's limits array. Only kind and group were measured; the other
+// fields are an assumption (a scoped entry carries a display_name label, every entry a utilization and
+// a resets_at). Every other key is ignored.
+type limitEntry struct {
+	Kind        string   `json:"kind"`
+	Group       string   `json:"group"`
+	Utilization *float64 `json:"utilization"`
+	ResetsAt    *string  `json:"resets_at"`
+	DisplayName string   `json:"display_name"`
+}
+
+// limits kinds that map to a window; every other kind is ignored.
+const (
+	limitKindWeekly       = "weekly_all"
+	limitKindWeeklyScoped = "weekly_scoped"
+)
+
 type extraUsage struct {
 	IsEnabled         bool `json:"is_enabled"`
 	SpendLimitReached bool `json:"spend_limit_reached"`
 }
 
-// usageEvidence normalizes a get_usage payload. Both the five-hour and the weekly window are always
-// reported, unknown when missing or null; each model-scoped weekly window is scoped to the server's
-// label for its model bucket.
+// mappedLimit is a limits entry that maps to a window, as evidence plus whether it carried a
+// utilization (an entry without one fills a gap as unknown but never cross-checks).
+type mappedLimit struct {
+	evidence Evidence
+	hasValue bool
+	label    string // the trimmed display_name of a scoped entry; empty for the account weekly window
+}
+
+// usageEvidence normalizes a get_usage payload. The fixed five_hour and seven_day windows and the
+// model_scoped array are authoritative. The limits array is read in two ways only: it fills a window
+// whose fixed source is null or absent, and it cross-checks a window whose fixed source is present
+// (a different status makes that window unknown with evidence_invalid). Each window and scope gets one
+// evidence entry. A fixed window that is null or absent while the other fixed window reports a
+// utilization is not applicable for that window (the measured Max shape); an unprovable gap stays
+// unknown. Each model-scoped weekly window is scoped to the server's label for its model bucket.
 func usageEvidence(data json.RawMessage, check string, now time.Time) ([]Evidence, error) {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(data, &fields); err != nil {
@@ -312,22 +342,64 @@ func usageEvidence(data json.RawMessage, check string, now time.Time) ([]Evidenc
 
 	rl := u.RateLimits
 	overage := rl.ExtraUsage != nil && rl.ExtraUsage.IsEnabled && !rl.ExtraUsage.SpendLimitReached
-	evidence := []Evidence{{Dimension: DimensionAuth, Status: StatusAvailable, Check: check, ObservedAt: now}}
-	for _, w := range []struct {
-		name string
-		w    *usageWindow
-	}{{WindowFiveHour, rl.FiveHour}, {WindowWeekly, rl.SevenDay}} {
+	limits, err := mapLimits(rl.Limits, quota, overage)
+	if err != nil {
+		return nil, err
+	}
+
+	fixed, err := fixedEvidence(rl, limits.weekly, quota, overage)
+	if err != nil {
+		return nil, err
+	}
+	scoped, err := scopedEvidence(rl.ModelScoped, limits.scoped, quota, overage)
+	if err != nil {
+		return nil, err
+	}
+	auth := Evidence{Dimension: DimensionAuth, Status: StatusAvailable, Check: check, ObservedAt: now}
+	return slices.Concat([]Evidence{auth}, fixed, scoped), nil
+}
+
+// fixedEvidence is the evidence of the five_hour and seven_day windows, one entry each. A present
+// window is authoritative and cross-checked against weekly; a null or absent one is filled from weekly
+// (seven_day only) or, when the other fixed window reports a utilization, is not applicable.
+func fixedEvidence(rl *rateLimits, weekly *mappedLimit, quota func(Status, string) Evidence, overage bool) ([]Evidence, error) {
+	fixed := []struct {
+		name  string
+		w     *usageWindow
+		other *usageWindow
+	}{{WindowFiveHour, rl.FiveHour, rl.SevenDay}, {WindowWeekly, rl.SevenDay, rl.FiveHour}}
+	evidence := make([]Evidence, 0, len(fixed))
+	for _, w := range fixed {
 		e := quota(StatusUnknown, ReasonNotReported)
 		e.Window = w.name
-		if w.w != nil {
+		fill := w.name == WindowWeekly && weekly != nil
+		switch {
+		case w.w != nil:
 			locked := len(w.w.LockedReason) > 0 && string(w.w.LockedReason) != "null"
 			if err := e.fromWindow(w.w.Utilization, w.w.ResetsAt, locked, overage); err != nil {
 				return nil, fmt.Errorf("%s: %w", w.name, err)
 			}
+			if fill && weekly.hasValue {
+				e = crossCheck(e, weekly.evidence)
+			}
+		case fill:
+			// the fixed source is null or absent: the limits entry fills the gap
+			e = weekly.evidence
+		case w.other != nil && w.other.Utilization != nil:
+			// the other fixed window reports a utilization, so a null window does not apply to this plan
+			e.Status, e.Reason = StatusNotApplicable, ""
 		}
 		evidence = append(evidence, e)
 	}
-	for i, w := range rl.ModelScoped {
+	return evidence, nil
+}
+
+// scopedEvidence is the evidence of the model-scoped weekly windows: the model_scoped entries, each
+// cross-checked against a limits entry with the same label, then a fill for each limits label that
+// matches none of them (also when model_scoped is empty).
+func scopedEvidence(scoped []scopedWindow, limits []mappedLimit, quota func(Status, string) Evidence, overage bool) ([]Evidence, error) {
+	evidence := make([]Evidence, 0, len(scoped)+len(limits))
+	for i, w := range scoped {
 		if strings.TrimSpace(w.DisplayName) == "" {
 			return nil, fmt.Errorf("model_scoped[%d]: no display_name", i)
 		}
@@ -338,7 +410,104 @@ func usageEvidence(data json.RawMessage, check string, now time.Time) ([]Evidenc
 		}
 		evidence = append(evidence, e)
 	}
+	fixedCount := len(evidence)
+	for _, l := range limits {
+		matched := false
+		for i := range fixedCount {
+			if !strings.EqualFold(strings.TrimSpace(evidence[i].Scope.Models[0]), l.label) {
+				continue
+			}
+			matched = true
+			if l.hasValue {
+				evidence[i] = crossCheck(evidence[i], l.evidence)
+			}
+		}
+		if !matched {
+			evidence = append(evidence, l.evidence)
+		}
+	}
 	return evidence, nil
+}
+
+// limitSet is the mapped limits entries, one per window or scope.
+type limitSet struct {
+	weekly *mappedLimit
+	scoped []mappedLimit
+}
+
+// mapLimits maps the limits entries that carry a measured kind. Other kinds, and a scoped entry with no
+// label, are dropped before any evidence is built, so they can never change a verdict. Two entries for
+// one window or scope are merged by the same status comparison as a fixed window.
+func mapLimits(raw []json.RawMessage, quota func(Status, string) Evidence, overage bool) (limitSet, error) {
+	var set limitSet
+	for i, r := range raw {
+		var kind struct {
+			Kind string `json:"kind"`
+		}
+		if json.Unmarshal(r, &kind) != nil || (kind.Kind != limitKindWeekly && kind.Kind != limitKindWeeklyScoped) {
+			continue
+		}
+		var l limitEntry
+		if err := json.Unmarshal(r, &l); err != nil {
+			return limitSet{}, fmt.Errorf("limits[%d]: %w", i, err)
+		}
+		m := mappedLimit{evidence: quota(StatusUnknown, ReasonNotReported), hasValue: l.Utilization != nil}
+		m.evidence.Window = WindowWeekly
+		if l.Kind == limitKindWeeklyScoped {
+			m.label = strings.TrimSpace(l.DisplayName)
+			if m.label == "" {
+				continue
+			}
+			m.evidence.Scope = Scope{Models: []string{m.label}}
+		}
+		if err := m.evidence.fromWindow(l.Utilization, l.ResetsAt, false, overage); err != nil {
+			return limitSet{}, fmt.Errorf("limits[%d]: %w", i, err)
+		}
+		set.add(m)
+	}
+	return set, nil
+}
+
+// add merges m into the set: a second entry for one window or scope is compared with the first.
+func (s *limitSet) add(m mappedLimit) {
+	if m.label == "" {
+		if s.weekly == nil {
+			s.weekly = &m
+			return
+		}
+		s.weekly.merge(m)
+		return
+	}
+	for i := range s.scoped {
+		if strings.EqualFold(s.scoped[i].label, m.label) {
+			s.scoped[i].merge(m)
+			return
+		}
+	}
+	s.scoped = append(s.scoped, m)
+}
+
+// merge compares two entries for one window or scope; the first stays when they agree.
+func (m *mappedLimit) merge(o mappedLimit) {
+	if !o.hasValue {
+		return
+	}
+	if !m.hasValue {
+		*m = o
+		return
+	}
+	m.evidence = crossCheck(m.evidence, o.evidence)
+}
+
+// crossCheck compares two evidence entries for one window by status only. Equal statuses agree and
+// the first entry stays; different statuses make the window unknown with evidence_invalid, never a
+// block and never available.
+func crossCheck(a, b Evidence) Evidence {
+	if a.Status == b.Status {
+		return a
+	}
+	a.Status, a.Reason, a.ResetAt = StatusUnknown, ReasonEvidenceInvalid, time.Time{}
+	return a
 }
 
 // fromWindow sets e's status from a window: an explicit lock is unavailable whatever the
