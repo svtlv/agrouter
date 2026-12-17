@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"testing"
@@ -71,6 +72,21 @@ var (
 	tokenRunPattern  = regexp.MustCompile(`[A-Za-z0-9]{32,}`)
 	hasLetterPattern = regexp.MustCompile(`[A-Za-z]`)
 	hasDigitPattern  = regexp.MustCompile(`\d`)
+
+	flagTokenPattern     = regexp.MustCompile(`--[a-z][a-z0-9-]*`)
+	anchorLinkPattern    = regexp.MustCompile(`README\.md#([A-Za-z0-9_-]+)`)
+	skillNamePattern     = regexp.MustCompile(`(?:^|[^A-Za-z0-9_./-])(agrouter-[a-z][a-z0-9-]*)`)
+	referenceLinkPattern = regexp.MustCompile(`references/[A-Za-z0-9_.-]+\.md`)
+	headingPattern       = regexp.MustCompile(`^#{1,6}\s+(.*?)\s*#*\s*$`)
+	slugDropPattern      = regexp.MustCompile(`[^\p{L}\p{N}\s_-]`)
+)
+
+// maxSkillLines caps the skill file so long facts stay in references/.
+const maxSkillLines = 150
+
+const (
+	skillDir      = "plugin/skills/agrouter"
+	skillFilePath = skillDir + "/SKILL.md"
 )
 
 func repoPath(rel string) string {
@@ -379,4 +395,323 @@ func TestPlugin_KeyLikeMatcher(t *testing.T) {
 func TestPlugin_FrontMatterParser(t *testing.T) {
 	fm := skillFrontMatter(t, []byte("---\nname: demo\ndescription: \"Does a thing\"\n---\nbody\n"))
 	assert.Equal(t, map[string]string{"name": "demo", "description": "Does a thing"}, fm)
+}
+
+// skillTexts reads the agrouter skill and every file under its references/ folder, keyed by
+// repository-relative slash path. The references folder may be absent.
+func skillTexts(t *testing.T) map[string]string {
+	t.Helper()
+	texts := map[string]string{skillFilePath: string(readRepoFile(t, skillFilePath))}
+	refDir := repoPath(skillDir + "/references")
+	entries, err := os.ReadDir(refDir)
+	if os.IsNotExist(err) {
+		return texts
+	}
+	require.NoError(t, err)
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		rel := skillDir + "/references/" + entry.Name()
+		texts[rel] = string(readRepoFile(t, rel))
+	}
+	return texts
+}
+
+// codeSpanFlags returns every --flag token that appears inside backticks (inline spans and
+// fenced blocks alike: splitting on a backtick puts code at the odd positions).
+func codeSpanFlags(text string) []string {
+	var flags []string
+	seen := map[string]bool{}
+	for i, part := range strings.Split(text, "`") {
+		if i%2 == 0 {
+			continue
+		}
+		for _, flag := range flagTokenPattern.FindAllString(part, -1) {
+			if !seen[flag] {
+				seen[flag] = true
+				flags = append(flags, flag)
+			}
+		}
+	}
+	return flags
+}
+
+// helpListsFlag reports whether help names flag as a whole token, so --print does not match
+// inside --print-config. On Windows go-flags prints long options with a slash.
+func helpListsFlag(help, flag string) bool {
+	names := []string{regexp.QuoteMeta(flag)}
+	if runtime.GOOS == "windows" {
+		names = append(names, regexp.QuoteMeta("/"+strings.TrimPrefix(flag, "--")))
+	}
+	re := regexp.MustCompile(`(?:^|[^A-Za-z0-9-])(?:` + strings.Join(names, "|") + `)(?:[^A-Za-z0-9-]|$)`)
+	return re.MatchString(help)
+}
+
+// readmeAnchors builds the GitHub heading slugs of a markdown text: fenced code is skipped and
+// a repeated heading gets a -1, -2 suffix.
+func readmeAnchors(md string) map[string]bool {
+	slugs := map[string]bool{}
+	counts := map[string]int{}
+	fenced := false
+	for line := range strings.SplitSeq(md, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
+			fenced = !fenced
+			continue
+		}
+		if fenced {
+			continue
+		}
+		m := headingPattern.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		slug := strings.ReplaceAll(slugDropPattern.ReplaceAllString(strings.ToLower(m[1]), ""), " ", "-")
+		if n := counts[slug]; n > 0 {
+			slugs[fmt.Sprintf("%s-%d", slug, n)] = true
+		} else {
+			slugs[slug] = true
+		}
+		counts[slug]++
+	}
+	return slugs
+}
+
+// readmeAnchorLinks returns the anchors of every README.md#anchor link in text.
+func readmeAnchorLinks(text string) []string {
+	matches := anchorLinkPattern.FindAllStringSubmatch(text, -1)
+	anchors := make([]string, 0, len(matches))
+	for _, m := range matches {
+		anchors = append(anchors, m[1])
+	}
+	return anchors
+}
+
+// namedSkills returns the agrouter-* skill names a text mentions.
+func namedSkills(text string) []string {
+	matches := skillNamePattern.FindAllStringSubmatch(text, -1)
+	names := make([]string, 0, len(matches))
+	for _, m := range matches {
+		names = append(names, m[1])
+	}
+	return names
+}
+
+func TestPlugin_SkillFlagsAreInHelp(t *testing.T) {
+	t.Setenv("AGROUTER_CONFIG_DIR", t.TempDir())
+	var stdout, stderr bytes.Buffer
+	require.Equal(t, 0, run([]string{"--help"}, strings.NewReader(""), &stdout, &stderr), stderr.String())
+	help := stdout.String()
+
+	for path, text := range skillTexts(t) {
+		for _, flag := range codeSpanFlags(text) {
+			assert.True(t, helpListsFlag(help, flag), "%s names %s, which --help does not list", path, flag)
+		}
+	}
+}
+
+func TestPlugin_SkillReadmeAnchorsExist(t *testing.T) {
+	slugs := readmeAnchors(string(readRepoFile(t, "README.md")))
+	require.NotEmpty(t, slugs)
+
+	for path, text := range skillTexts(t) {
+		for _, anchor := range readmeAnchorLinks(text) {
+			assert.True(t, slugs[anchor], "%s links README.md#%s, which is not a heading", path, anchor)
+		}
+	}
+}
+
+func TestPlugin_SkillNamesHaveFolders(t *testing.T) {
+	for path, text := range skillTexts(t) {
+		for _, name := range namedSkills(text) {
+			info, err := os.Stat(repoPath("plugin/skills/" + name))
+			if assert.NoError(t, err, "%s names skill %s without a folder", path, name) {
+				assert.True(t, info.IsDir(), name)
+			}
+		}
+	}
+}
+
+func TestPlugin_SkillReferenceLinksResolve(t *testing.T) {
+	text := skillTexts(t)[skillFilePath]
+	for _, link := range referenceLinkPattern.FindAllString(text, -1) {
+		info, err := os.Stat(repoPath(skillDir + "/" + link))
+		if assert.NoError(t, err, "skill links %s, which is missing", link) {
+			assert.False(t, info.IsDir(), link)
+		}
+	}
+}
+
+func TestPlugin_SkillSizeLimit(t *testing.T) {
+	text := skillTexts(t)[skillFilePath]
+	lines := strings.Count(text, "\n")
+	assert.LessOrEqual(t, lines, maxSkillLines, "keep long facts in references/")
+}
+
+// requiredSkillHeadings lists, per required section, words its heading must hold (all of them,
+// case-insensitive).
+var requiredSkillHeadings = []struct {
+	section string
+	words   []string
+}{
+	{"when to use", []string{"when", "use"}},
+	{"decision mode and exec mode", []string{"decision", "exec"}},
+	{"staged routing", []string{"staged", "routing"}},
+	{"readiness", []string{"readiness"}},
+	{"exit codes", []string{"exit", "codes"}},
+	{"configured routing", []string{"configured", "routing"}},
+	{"missing install", []string{"missing", "install"}},
+}
+
+// skillHeadings returns the lowercase text of every heading outside fenced code.
+func skillHeadings(md string) []string {
+	var headings []string
+	fenced := false
+	for line := range strings.SplitSeq(md, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
+			fenced = !fenced
+			continue
+		}
+		if fenced {
+			continue
+		}
+		if m := headingPattern.FindStringSubmatch(line); m != nil {
+			headings = append(headings, strings.ToLower(m[1]))
+		}
+	}
+	return headings
+}
+
+// missingSkillSections returns the required sections that no heading in md covers.
+func missingSkillSections(md string) []string {
+	headings := skillHeadings(md)
+	var missing []string
+	for _, req := range requiredSkillHeadings {
+		found := false
+		for _, heading := range headings {
+			all := true
+			for _, word := range req.words {
+				if !strings.Contains(heading, word) {
+					all = false
+					break
+				}
+			}
+			if all {
+				found = true
+				break
+			}
+		}
+		if !found {
+			missing = append(missing, req.section)
+		}
+	}
+	return missing
+}
+
+func TestPlugin_SkillHasRequiredHeadings(t *testing.T) {
+	text := skillTexts(t)[skillFilePath]
+	assert.Empty(t, missingSkillSections(text), "the skill lacks these sections")
+}
+
+func TestPlugin_SkillHeadingMatcher(t *testing.T) {
+	full := "# Title\n## When to use\n## Decision mode and exec mode\n## Staged routing\n## Readiness\n## Exit codes\n## Configured routing\n## Missing install\n"
+	tests := []struct {
+		name string
+		text string
+		want []string
+	}{
+		{"all sections", full, nil},
+		{"case-insensitive", strings.ToUpper(full), nil},
+		{"placeholder", "---\nname: x\n---\nPlaceholder skill.\n", []string{
+			"when to use", "decision mode and exec mode", "staged routing", "readiness", "exit codes",
+			"configured routing", "missing install",
+		}},
+		{"one section absent", strings.Replace(full, "## Readiness\n", "", 1), []string{"readiness"}},
+		{"heading only inside a fence", "```\n## Readiness\n```\n" + strings.Replace(full, "## Readiness\n", "", 1), []string{"readiness"}},
+		{"words in plain text are no heading", strings.Replace(full, "## Exit codes\n", "exit codes\n", 1), []string{"exit codes"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, missingSkillSections(tt.text))
+		})
+	}
+}
+
+func TestPlugin_CodeSpanFlags(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want []string
+	}{
+		{"inline flag", "run `agrouter --help` now", []string{"--help"}},
+		{"flag with value", "use `--print-config=x`", []string{"--print-config"}},
+		{"flag outside backticks", "plain --help text", nil},
+		{"bare separator", "pass `--` then args", nil},
+		{"two flags in one span", "`a --one --two`", []string{"--one", "--two"}},
+		{"duplicate flag", "`--one` and `--one`", []string{"--one"}},
+		{"fenced block", "```\nagrouter --verbose\n```\n", []string{"--verbose"}},
+		{"text after fence is outside", "```\nx\n```\n--late", nil},
+		{"uppercase is no flag", "`--Help`", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, codeSpanFlags(tt.text))
+		})
+	}
+}
+
+func TestPlugin_HelpListsFlag(t *testing.T) {
+	help := "Options:\n  --print-config  print it\n  --verbose\n  --api-key=KEY\n"
+	tests := []struct {
+		name string
+		flag string
+		want bool
+	}{
+		{"listed", "--verbose", true},
+		{"listed with value", "--api-key", true},
+		{"prefix of a longer flag", "--print", false},
+		{"suffix of a longer flag", "--config", false},
+		{"missing", "--nope", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, helpListsFlag(help, tt.flag))
+		})
+	}
+}
+
+func TestPlugin_ReadmeAnchors(t *testing.T) {
+	md := "# Title\n\n## Exit codes\n\n```sh\n# a comment, not a heading\n```\n\n## Usage\n### Print the config\n## Usage\n## What's new? (v2)\n"
+	slugs := readmeAnchors(md)
+	for _, want := range []string{"title", "exit-codes", "usage", "usage-1", "print-the-config", "whats-new-v2"} {
+		assert.True(t, slugs[want], want)
+	}
+	assert.False(t, slugs["a-comment-not-a-heading"])
+	assert.False(t, slugs["usage-2"])
+}
+
+func TestPlugin_ReadmeAnchorLinks(t *testing.T) {
+	text := "see [x](../../../../README.md#exit-codes) and README.md#usage, not README.md and not other.md#usage"
+	assert.Equal(t, []string{"exit-codes", "usage"}, readmeAnchorLinks(text))
+}
+
+func TestPlugin_NamedSkills(t *testing.T) {
+	tests := []struct {
+		name string
+		text string
+		want []string
+	}{
+		{"plain mention", "use the agrouter-setup skill", []string{"agrouter-setup"}},
+		{"in backticks", "`agrouter-setup`", []string{"agrouter-setup"}},
+		{"path segment is no name", "plugin/skills/agrouter-setup/SKILL.md", nil},
+		{"no hyphen", "the agrouter skill", nil},
+		{"flag lookalike", "--agrouter-x", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.ElementsMatch(t, tt.want, namedSkills(tt.text))
+		})
+	}
 }
