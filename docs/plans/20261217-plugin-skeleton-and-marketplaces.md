@@ -64,14 +64,14 @@ Decisions for the open questions:
 **Files:**
 - none changed (the proof is a command check; `.goreleaser.yml` stays read only)
 
-- [ ] do not add a text test for `.goreleaser.yml`; the snapshot below proves the result
-- [ ] run `make test` first, to show that Task 1 leaves the suite green
-- [ ] build a baseline snapshot: in a new folder from `mktemp -d`, make a worktree-free export of `master` (`git archive master | tar -x -C <folder>`), and run `go run github.com/goreleaser/goreleaser/v2@v2.20.3 release --snapshot --clean` there; list the archive and package names and file lists
-- [ ] run the same command in this worktree with output in the ignored `dist/`; the command needs network access and a module download; if it is not available, record the reason in the progress file and use a cached `goreleaser` binary if one exists, or skip the snapshot and rely on the read of `.goreleaser.yml` (archive `files` and nfpm `contents` list names only, with no glob) and write that in the progress file
-- [ ] list the contents with tools that exist on macOS and Linux: `tar -tzf` for the tar.gz archives, `unzip -l` for the zip, and for the deb run `ar x <file>.deb` inside a new `mktemp -d` folder and then `tar -tf data.tar.*` (do not use `dpkg-deb`); for the rpm use `bsdtar -tf` or `rpm -qpl` if present
-- [ ] compare the file lists with the baseline from `master`: they must be identical; confirm no `plugin` path appears in any archive or package
-- [ ] remove `dist/` and the baseline folders after the check (`dist/` is gitignored; delete only folders you made with `mktemp -d`)
-- [ ] run `make test` and `make lint`; must pass
+- [x] do not add a text test for `.goreleaser.yml`; the snapshot below proves the result
+- [x] run `make test` first, to show that Task 1 leaves the suite green
+- [x] build a baseline snapshot: in a new folder from `mktemp -d`, make a worktree-free export of `master` (`git archive master | tar -x -C <folder>`), and run `go run github.com/goreleaser/goreleaser/v2@v2.20.3 release --snapshot --clean` there; list the archive and package names and file lists
+- [x] run the same command in this worktree with output in the ignored `dist/`; the command needs network access and a module download; if it is not available, record the reason in the progress file and use a cached `goreleaser` binary if one exists, or skip the snapshot and rely on the read of `.goreleaser.yml` (archive `files` and nfpm `contents` list names only, with no glob) and write that in the progress file
+- [x] list the contents with tools that exist on macOS and Linux: `tar -tzf` for the tar.gz archives, `unzip -l` for the zip, and for the deb run `ar x <file>.deb` inside a new `mktemp -d` folder and then `tar -tf data.tar.*` (do not use `dpkg-deb`); for the rpm use `bsdtar -tf` or `rpm -qpl` if present
+- [x] compare the file lists with the baseline from `master`: they must be identical; confirm no `plugin` path appears in any archive or package
+- [x] remove `dist/` and the baseline folders after the check (`dist/` is gitignored; delete only folders you made with `mktemp -d`)
+- [x] run `make test` and `make lint`; must pass
 
 ### Task 3: Verify acceptance criteria
 
