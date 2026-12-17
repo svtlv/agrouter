@@ -155,6 +155,7 @@ The prompt can come from four sources, in any combination: `-p TEXT`, the one po
 | `--verbose` | full agrouter decision details; never affects routing. Before `--` it is agrouter's only; after `--` it is the child's own option |
 | `--api-key=KEY` | the API key of the selected classifier provider; an empty value clears it. In exec, a child's own `--api-key` goes after `--` |
 | `-- native args...` | exec only: passed to the child unchanged, in order, including empty tokens, repeats and later `--`. The CLI's own model and effort flags, as its `model_args`/`effort_args` templates spell them, fix those fields and can imply the CLI; agrouter generates only the fields they leave unset (see [Invocation descriptors](#invocation-descriptors)) |
+| `--print-config` | print the merged config as one JSON object and exit (see [Print the config](#print-the-config)); it takes no prompt, `exec`, `--`, `--cli`, `--doc` or `--prompt-file` |
 | `--help`, `--version` | print help or the version and exit |
 
 Whenever stdin is not a terminal, agrouter reads it to EOF within `[agrouter] timeout` before routing. A script that passes the prompt only as an argument or a file should close stdin or redirect it from `/dev/null`; an inherited pipe that stays open uses up the timeout, and the classifier cannot decide.
@@ -412,6 +413,51 @@ Every line agrouter itself writes to stderr (warnings, errors, the `agrouter: se
 The console output is unchanged. The child's stdout and stderr and agrouter's own stdout (decision JSON) are never copied. The log is append-only and never rotated or trimmed. Invocations that fail before the config loads (usage and config errors) write nothing, since `log_dir` is not known yet. A log failure prints one `agrouter: warning: log: ...` line and changes neither the output nor the exit code.
 
 With the default directory, agrouter keeps the log out of git the way Ralphex does for its own logs: it makes `.agrouter/.gitignore` end with the rules `.gitignore` and `logs/`, so `.agrouter/config` stays trackable. A custom `log_dir` is yours to manage: agrouter creates the directory but writes no ignore file for it. A symlinked `.agrouter`, `.agrouter/.gitignore`, `.agrouter/logs` or log file is refused with a warning, so a cloned repository cannot redirect these writes.
+
+### Print the config
+
+`agrouter --print-config` prints the merged config as one JSON object on stdout and exits `0`, like `--version`. It needs no key, sends no classifier request, runs no probe and starts no child. It is read-only: it creates no config file and no log. Use it to see which CLIs, models and efforts agrouter knows. Only `--api-key` can go with it, because it changes `api_key_set`; `--verbose` has no effect. A prompt, `exec`, `--`, `-p`/`--print`, `--prompt-file`, `--doc` or `--cli` is exit `2`.
+
+```json
+{
+  "classifier_provider": "example",
+  "timeout": "10s",
+  "routing_policy": "...",
+  "complexity_policy": "...",
+  "log_dir": ".agrouter/logs",
+  "classifier": {
+    "model": "example-model",
+    "request_tokens": 100000,
+    "bytes_per_token": 3.5,
+    "long_context": false
+  },
+  "api_key_set": true,
+  "clis": [
+    {
+      "name": "alpha",
+      "enabled": true,
+      "models": [
+        {"name": "alpha-large", "aliases": ["large"], "efforts": ["low", "high"]}
+      ]
+    },
+    {"name": "beta", "enabled": false, "models": []}
+  ],
+  "config_files": [
+    {"layer": "global", "path": "/home/me/.config/agrouter/config", "found": true},
+    {"layer": "local", "path": ".agrouter/config", "found": false}
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `classifier_provider` | the selected provider |
+| `timeout` | `[agrouter] timeout` as a duration string |
+| `routing_policy`, `complexity_policy`, `log_dir` | the merged `[agrouter]` values |
+| `classifier` | the selected section's `model`, `request_tokens` and `bytes_per_token`; `long_context` only where the provider supports it. It has no `url` and no `api_key` |
+| `api_key_set` | `true` when the key resolves non-empty through the normal order: `--api-key`, `AGROUTER_CLASSIFIER_API_KEY`, then config. The key itself is never printed |
+| `clis` | enabled CLIs first, in config order, then disabled CLIs in section order. Each has `name`, `enabled` and `models` (`name`, `aliases`, `efforts`); a disabled CLI has `enabled` `false` and an empty `models` array |
+| `config_files` | the `global` and `local` config files with `path` and `found`; the embedded layer has no file. Because the flag installs nothing, the global file can be not found |
 
 ## Configuration
 
@@ -743,8 +789,8 @@ An empty `review_model` falls back to `task_model` (Ralphex's rule), while `revi
 
 | Code | Meaning |
 |---|---|
-| `0` | decision printed, or `--help`/`--version` |
-| `2` | agrouter error before any child starts: unknown flag (including `--model`/`-m`/`--effort`, which are not agrouter options, and the removed `--permission-mode`, `--dangerously-*`, `--output-format`, `--sandbox` and `-c`), second positional, second `-p`/`--prompt`/`--print` or `--prompt-file`, an unknown or disabled `--cli`, a disabled CLI as the exec operand, a `--cli` conflicting with the exec operand, `--` in decision mode, a command-line prompt after a second `--`, no prompt, a bad `--prompt-file` or `--doc` file, the timeout passing while the `--prompt-file` is read, config error, or the classifier cannot decide with more than one CLI left, in decision mode (which then also prints the decision JSON with `null` values and reasons) and in exec (which starts nothing) |
+| `0` | decision printed, or `--help`/`--version`/`--print-config` |
+| `2` | agrouter error before any child starts: `--print-config` with a prompt, `exec`, `--`, `-p`, `--prompt-file`, `--doc` or `--cli`, unknown flag (including `--model`/`-m`/`--effort`, which are not agrouter options, and the removed `--permission-mode`, `--dangerously-*`, `--output-format`, `--sandbox` and `-c`), second positional, second `-p`/`--prompt`/`--print` or `--prompt-file`, an unknown or disabled `--cli`, a disabled CLI as the exec operand, a `--cli` conflicting with the exec operand, `--` in decision mode, a command-line prompt after a second `--`, no prompt, a bad `--prompt-file` or `--doc` file, the timeout passing while the `--prompt-file` is read, config error, or the classifier cannot decide with more than one CLI left, in decision mode (which then also prints the decision JSON with `null` values and reasons) and in exec (which starts nothing) |
 | `2` | exec mode: availability unverified under `unknown = block` (`agrouter: <cli> availability unverified: <reason>`), before routing or, for a delegated model's default, after it |
 | `127` | exec mode: the chosen CLI could not be started; or before routing: its executable is missing, its authentication failed, or its subscription quota is exhausted (one quota line in the configured wording); or after routing: the child's verified default model is quota-blocked |
 | other | exec mode: the child's exit code (`128+signal` on Unix when it was killed) |

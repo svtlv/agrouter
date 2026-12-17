@@ -92,10 +92,10 @@ Add the flag `--print-config`. It works like `--version`: it prints one JSON obj
 - Modify: `CLAUDE.md`
 - Modify: `AGENTS.md`
 
-- [ ] README: add `--print-config` to the options table, add a short section with an example output using synthetic names and the field list from this plan, and add it to the exit code table row for `0` and to the usage-error row for `2`
-- [ ] README: say that it needs no key, sends no request and runs no probe
-- [ ] CLAUDE.md and AGENTS.md: add `--print-config` to the stdout rule ("stdout carries only the decision JSON (and `--help`/`--version`/`--print-config`)"), and add it to the invocation rule as a flag that rejects a prompt, `exec` and `--`
-- [ ] run `make test` and `make lint` once more
+- [x] README: add `--print-config` to the options table, add a short section with an example output using synthetic names and the field list from this plan, and add it to the exit code table row for `0` and to the usage-error row for `2`
+- [x] README: say that it needs no key, sends no request and runs no probe
+- [x] CLAUDE.md and AGENTS.md: add `--print-config` to the stdout rule ("stdout carries only the decision JSON (and `--help`/`--version`/`--print-config`)"), and add it to the invocation rule as a flag that rejects a prompt, `exec` and `--`
+- [x] run `make test` and `make lint` once more
 
 ## Post-Completion
 - No other issue found yet. If one appears while coding, add one file per item in `docs/backlog/` and do not fix it in this plan. Fix a small issue inside this scope now.
