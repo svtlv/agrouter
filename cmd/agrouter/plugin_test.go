@@ -822,12 +822,24 @@ func TestPlugin_SkillStartsSetup(t *testing.T) {
 	text := string(readRepoFile(t, skillsRoot+"/agrouter/SKILL.md"))
 	_, rest, ok := strings.Cut(text, "\n## Missing install\n")
 	require.True(t, ok, "the skill has no missing install section")
-	section, menu, ok := strings.Cut(rest, "\n## ")
-	require.True(t, ok)
+	section, rest, ok := strings.Cut(rest, "\n## Update check\n")
+	require.True(t, ok, "the skill has no update check section")
 	assert.Contains(t, section, "--print-config")
 	assert.Contains(t, section, "(../agrouter-setup/SKILL.md)")
 	assert.FileExists(t, repoPath(setupSkillDir+"/SKILL.md"))
-	assert.True(t, strings.HasPrefix(menu, "When to use\n"), "the install check comes right before the menu")
+
+	const latestRelease = "https://api.github.com/repos/svtlv/agrouter/releases/latest"
+	update, menu, ok := strings.Cut(rest, "\n## ")
+	require.True(t, ok)
+	assert.Contains(t, update, "`agrouter --version`")
+	assert.Contains(t, update, latestRelease)
+	assert.Contains(t, update, "`agrouter-setup`", "an accepted update starts setup")
+	setup := string(readRepoFile(t, setupSkillDir+"/SKILL.md"))
+	assert.Contains(t, setup, latestRelease)
+	assert.Contains(t, setup, "(references/install.md#update)")
+	assert.Contains(t, string(readRepoFile(t, setupSkillDir+"/references/install.md")), "\n## Update\n")
+
+	assert.True(t, strings.HasPrefix(menu, "When to use\n"), "the checks come right before the menu")
 	menu, _, _ = strings.Cut(menu, "\n## ")
 	assert.Contains(t, menu, "`agrouter-setup`", "the menu offers setup")
 }

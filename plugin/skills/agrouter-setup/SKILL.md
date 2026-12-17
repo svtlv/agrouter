@@ -1,6 +1,6 @@
 ---
 name: agrouter-setup
-description: Use to install agrouter with the user's consent, to configure agrouter for this repository (CLIs, models, classifier provider, request policies) and to tell the user how to place the classifier key outside the chat.
+description: Use to install or update agrouter with the user's consent, to configure agrouter for this repository (CLIs, models, classifier provider, request policies) and to tell the user how to place the classifier key outside the chat.
 ---
 
 # agrouter-setup
@@ -11,7 +11,7 @@ Work in this order: install, catalog, key, diff and write, final check. Ask befo
 
 ## Install with consent
 
-1. Run `agrouter --version`. If it prints a version, agrouter is installed. Ask the user if they want to update it. If not, go to the next section. For Homebrew, an update uses the commands in the Homebrew section of the README: tell the user to run them.
+1. Run `agrouter --version`. If it prints a version, agrouter is installed: do not install it again. Compare the version with `tag_name` of <https://api.github.com/repos/svtlv/agrouter/releases/latest>. If the release is newer, suggest the update and follow [Update](references/install.md#update) after a yes. Do not ask again when the user already said yes to the update. When the user came only for the update, stop after it. In all other cases, go to the next section.
 2. Detect the operating system. Windows uses `install-windows.ps1`. macOS or Linux with `brew` on the path uses Homebrew. Other macOS or Linux uses `install.sh`.
 3. Print the exact command for that installer from [references/install.md](references/install.md). Show it as it is.
 4. Tell the user that they can read the script first. The scripts are `scripts/install.sh` and `scripts/install-windows.ps1` in the repository. Tell the user that they can run the command themselves.

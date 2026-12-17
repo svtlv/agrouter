@@ -1,6 +1,6 @@
 ---
 name: agrouter
-description: Use to explain how agrouter routes a prompt to a coding CLI, model and effort level, to show the configured routing with `agrouter --print-config`, or to run a routing decision after the user agrees. Starts agrouter-setup when agrouter is missing or the user wants to install or configure it.
+description: Use to explain how agrouter routes a prompt to a coding CLI, model and effort level, to show the configured routing with `agrouter --print-config`, or to run a routing decision after the user agrees. Suggests an update when a newer release exists. Starts agrouter-setup when agrouter is missing or the user wants to install, update or configure it.
 ---
 
 # agrouter
@@ -17,11 +17,23 @@ Do this check first, before you ask the user anything. Run `agrouter --print-con
 - `--print-config` fails.
 - Every entry in `config_files` has `found` set to `false` and `api_key_set` is `false`.
 
-When none is true, agrouter is ready. Do not start setup and do not mention it. Go to the next section.
+When none is true, agrouter is ready. Do not start setup and do not mention it. Do the update check in the next section.
 
 When setup is needed, tell the user the reason in one sentence. Then start the `agrouter-setup` skill at once: load it by name, or read [its SKILL.md](../agrouter-setup/SKILL.md) and follow it. Do not only name it. That skill asks for a clear yes before each install command and each write.
 
 When setup ends, come back and continue with the request of the user. When the user does not want setup, offer only the choices below that work without it, such as choice 1. Do not install or configure agrouter with steps of your own.
+
+## Update check
+
+Do this check once in a session, when agrouter is installed. It must never stop or delay the request of the user.
+
+1. Read the installed version from `agrouter --version`.
+2. Read `tag_name` of the newest release from <https://api.github.com/repos/svtlv/agrouter/releases/latest>. Use a short time limit. The request sends no data about the user.
+3. Compare the two as version numbers, not as text: `v1.0.10` is newer than `v1.0.9`.
+
+When the release is newer, tell the user both versions and suggest the update. Ask if they want it now. After a yes, start the `agrouter-setup` skill for the update, then continue with the request. After a no, continue and do not ask again in this session.
+
+Say nothing and continue when the versions are equal, when the installed version is not a release (such as `(devel)`) or when the newest release cannot be read.
 
 ## When to use
 
@@ -31,7 +43,7 @@ Ask the user what they want. Skip the question when the request already says it.
 2. Show the configured routing.
 3. Run a routing decision for a prompt.
 4. Run a prompt through exec mode.
-5. Install, update or configure agrouter. Start the `agrouter-setup` skill for this choice, as the section above says.
+5. Install, update or configure agrouter. Start the `agrouter-setup` skill for this choice, as the missing install section says.
 
 Then do only the chosen task. Ask again when the answer is unclear.
 
