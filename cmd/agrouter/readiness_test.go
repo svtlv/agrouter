@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bufio"
 	"context"
+	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -557,6 +560,109 @@ func TestApp_ExecPreflightWithJSONHelper(t *testing.T) {
 			argv, _, _ := e.child()
 			assert.NotContains(t, argv, helperProbeArg, "the child is the real run, not the probe")
 		})
+	}
+}
+
+// controlPeer is the fake Claude control peer: for each control request on stdin it answers with the
+// reply the fixture at $AGROUTER_HELPER_CONTROL holds for the request's subtype. The fixture lines are
+// {"on": subtype, "reply": response} and are shared with the pkg/readiness tests.
+func controlPeer() int {
+	data, err := os.ReadFile(os.Getenv(helperControl))
+	if err != nil {
+		return 97
+	}
+	replies := map[string]map[string]any{}
+	for line := range strings.Lines(string(data)) {
+		var f struct {
+			On    string         `json:"on"`
+			Reply map[string]any `json:"reply"`
+		}
+		if json.Unmarshal([]byte(line), &f) != nil {
+			return 96
+		}
+		replies[f.On] = f.Reply
+	}
+	out := json.NewEncoder(os.Stdout)
+	in := bufio.NewScanner(os.Stdin)
+	for in.Scan() {
+		var req struct {
+			RequestID string `json:"request_id"`
+			Request   struct {
+				Subtype string `json:"subtype"`
+			} `json:"request"`
+		}
+		_ = json.Unmarshal(in.Bytes(), &req)
+		reply, ok := replies[req.Request.Subtype]
+		if !ok {
+			return 0
+		}
+		response := map[string]any{"request_id": req.RequestID}
+		maps.Copy(response, reply)
+		_ = out.Encode(map[string]any{"type": "control_response", "response": response})
+	}
+	return 0
+}
+
+// controlFixture is the path of a synthetic control fixture of pkg/readiness.
+func controlFixture(t *testing.T, name string) string {
+	t.Helper()
+	path, err := filepath.Abs(filepath.Join("..", "..", "pkg", "readiness", "testdata", "control", name+".jsonl"))
+	require.NoError(t, err)
+	return path
+}
+
+// the control probe's replies decide the exec preflight through the real checker: a reply that proves
+// the quota runs silently, an unproven one warns under allow and stops with exit 2 under block
+func TestApp_ExecPreflightWithControlProbe(t *testing.T) {
+	const (
+		notReported = "agrouter: warning: alpha availability unknown: not_reported\n"
+		unverified  = "agrouter: alpha availability unverified: not_reported"
+	)
+	tests := []struct {
+		name    string
+		fixture string
+		warning string // the warning under allow; empty for none
+		blocked string // the block line under block; empty when the run proceeds
+	}{
+		{name: "max shape", fixture: "max_shape"},
+		{name: "unmapped kind changes nothing", fixture: "limits_unmapped_kind"},
+		{name: "rate_limits null with rate_limits_available", fixture: "rate_limits_null_available",
+			warning: notReported, blocked: unverified},
+		{name: "weekly from limits only", fixture: "limits_weekly_only", warning: notReported, blocked: unverified},
+		{name: "no readable window", fixture: "missing_windows", warning: notReported, blocked: unverified},
+		{name: "rate_limits_available key missing", fixture: "no_windows_marker_missing",
+			warning: "agrouter: warning: alpha availability unknown: probe_malformed\n",
+			blocked: "agrouter: alpha availability unverified: probe_malformed"},
+		{name: "source conflict", fixture: "limits_conflict",
+			warning: "agrouter: warning: alpha availability unknown: evidence_invalid\n",
+			blocked: "agrouter: alpha availability unverified: evidence_invalid"},
+	}
+	for _, tc := range tests {
+		for _, unknown := range []string{"allow", "block"} {
+			t.Run(tc.name+"/"+unknown, func(t *testing.T) {
+				e := newEnv(t)
+				e.globalConfig(syntheticCLIs(t) + availability("checks = usage", "unknown = "+unknown) +
+					"\n[cli.alpha.availability.usage]\ntransport = sdk-control-usage-v1\nargs = [\"" + helperControlArg + "\"]\n")
+				e.checker = readiness.Checker{Dir: e.workDir}
+				t.Setenv(helperControl, controlFixture(t, tc.fixture))
+				r := e.run([]string{"exec", "alpha", "fix it", "--", "--model", "fast-1", "--effort", "low"}, nil)
+
+				switch {
+				case unknown == "block" && tc.blocked != "":
+					assert.Equal(t, exitUsage, r.code, r.stderr)
+					assert.Empty(t, r.stdout)
+					assert.Equal(t, routingSkipped("availability unverified")+tc.blocked+"\n", r.stderr)
+					assert.Empty(t, e.jev.requests(), "no classifier request")
+				case tc.warning != "":
+					require.Equal(t, 0, r.code, r.stderr)
+					assert.True(t, strings.HasPrefix(r.stderr, tc.warning+selectionPrefix), r.stderr)
+				default:
+					require.Equal(t, 0, r.code, r.stderr)
+					assert.True(t, strings.HasPrefix(r.stderr, selectionPrefix), "no warning: %s", r.stderr)
+					assert.NotContains(t, r.stderr, "warning")
+				}
+			})
+		}
 	}
 }
 

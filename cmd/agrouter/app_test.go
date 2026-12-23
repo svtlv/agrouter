@@ -45,7 +45,10 @@ const (
 	// with helperProbeArg first, the helper is a readiness probe printing $AGROUTER_HELPER_PROBE
 	helperProbe    = "AGROUTER_HELPER_PROBE"
 	helperProbeArg = "--readiness-probe"
-	testKey        = "test-jev-key"
+	// with helperControlArg first, the helper is a control peer replaying the fixture at $AGROUTER_HELPER_CONTROL
+	helperControl    = "AGROUTER_HELPER_CONTROL"
+	helperControlArg = "--control-probe"
+	testKey          = "test-jev-key"
 )
 
 func TestMain(m *testing.M) {
@@ -60,6 +63,9 @@ func helper() int {
 		// a json-helper readiness probe: its stdout is the configured evidence
 		_, _ = os.Stdout.WriteString(os.Getenv(helperProbe))
 		return 0
+	}
+	if len(os.Args) > 1 && os.Args[1] == helperControlArg {
+		return controlPeer()
 	}
 	out := os.Getenv(helperOut)
 	argv, _ := json.Marshal(os.Args[1:])
