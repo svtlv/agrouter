@@ -26,7 +26,7 @@ import (
 )
 
 const (
-	optHard = "claude-opus-5-5@high"
+	optHard = "claude-opus-5-6@high"
 	optEasy = "claude-haiku-5-5@low"
 )
 
@@ -263,11 +263,11 @@ func TestRouteChunked(t *testing.T) {
 	d, err := r.Route(context.Background(), el, req, c)
 	require.NoError(t, err)
 	assert.Equal(t, optHard, d.OptionID)
-	assert.Equal(t, "claude-opus-5-5", d.Model)
+	assert.Equal(t, "claude-opus-5-6", d.Model)
 	assert.Equal(t, "high", d.Effort)
 	require.Len(t, d.Stages, 3)
 	assert.True(t, d.Stages[0].Skipped, "--cli fixes the cli stage")
-	for i, want := range []string{"claude-opus-5-5", "high"} {
+	for i, want := range []string{"claude-opus-5-6", "high"} {
 		st := d.Stages[i+1]
 		assert.Nil(t, st.Answer, "a pooled decision is not a classifier choice")
 		require.NotNil(t, st.Pooled, st.Level)
@@ -532,7 +532,7 @@ func testRouteChunkedAnsweredAtDeadlineStands(t *testing.T) {
 	el := Eligible(cat, req)
 	client := &mocks.ClassifierMock{AskFunc: answersOnly(func(ctx context.Context, req classifier.Request) (map[string]classifier.Answer, error) {
 		<-ctx.Done() // every chunk answers just as the deadline passes
-		return stageAnswers(req, "claude-sonnet-5-5@low", 0.9, 0.5), nil
+		return stageAnswers(req, "claude-sonnet-5-6@low", 0.9, 0.5), nil
 	})}
 	r := newRouter(t, cfg, cat, client)
 	c := captured(filler(150_000))
@@ -545,6 +545,6 @@ func testRouteChunkedAnsweredAtDeadlineStands(t *testing.T) {
 	d, err := r.Route(ctx, el, req, c)
 	require.NoError(t, err)
 	require.NoError(t, d.Undecided)
-	assert.Equal(t, "claude-sonnet-5-5@low", d.OptionID)
+	assert.Equal(t, "claude-sonnet-5-6@low", d.OptionID)
 	assert.Len(t, client.AskCalls(), 2*len(split.Chunks), "every chunk of both levels asked")
 }

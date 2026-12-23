@@ -76,7 +76,7 @@ func TestDebug_Off(t *testing.T) {
 	for _, v := range []string{"", "0", "true"} {
 		e := newEnv(t)
 		t.Setenv(envDebug, v)
-		e.jev.pick = "claude-sonnet-5-5@low"
+		e.jev.pick = "claude-sonnet-5-6@low"
 		r := e.run([]string{"fix it"}, nil)
 		require.Equal(t, 0, r.code, r.stderr)
 		assert.Empty(t, r.stderr, "AGROUTER_DEBUG=%q", v)
@@ -122,9 +122,9 @@ func TestDebug_SingleOption(t *testing.T) {
 	e := newEnv(t)
 	e.fakeCommands()
 	t.Setenv(envDebug, "1")
-	r := e.run([]string{"exec", "claude", "fix it", "--", "--model", "claude-opus-5-5", "--effort", "high"}, nil)
+	r := e.run([]string{"exec", "claude", "fix it", "--", "--model", "claude-opus-5-6", "--effort", "high"}, nil)
 	require.Equal(t, 0, r.code, r.stderr)
-	assert.Contains(t, debugLines(r.stderr), "one option, classifier not asked: claude-opus-5-5@high")
+	assert.Contains(t, debugLines(r.stderr), "one option, classifier not asked: claude-opus-5-6@high")
 	assert.Empty(t, e.jev.requests())
 }
 

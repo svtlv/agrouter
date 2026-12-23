@@ -77,14 +77,14 @@ func TestRouteSingleOptionSkipsClassifier(t *testing.T) {
 	client := &mocks.ClassifierMock{} // Ask panics if called
 	r := newRouter(t, cfg, cat, client)
 
-	req := &args.Request{Native: natOf("claude", "claude-opus-5-5", "high")}
+	req := &args.Request{Native: natOf("claude", "claude-opus-5-6", "high")}
 	el := Eligible(cat, req)
 	require.Len(t, el.Options, 1)
 
 	d, err := r.Route(context.Background(), el, req, captured("fix the flaky test"))
 	require.NoError(t, err)
-	assert.Equal(t, Decision{CLI: "claude", Model: "claude-opus-5-5", Effort: "high", OptionID: "claude-opus-5-5@high",
-		Stages: []Stage{{Level: LevelCLI, Choice: "claude", Skipped: true}, {Level: LevelModel, Choice: "claude-opus-5-5", Skipped: true},
+	assert.Equal(t, Decision{CLI: "claude", Model: "claude-opus-5-6", Effort: "high", OptionID: "claude-opus-5-6@high",
+		Stages: []Stage{{Level: LevelCLI, Choice: "claude", Skipped: true}, {Level: LevelModel, Choice: "claude-opus-5-6", Skipped: true},
 			{Level: LevelEffort, Choice: "high", Skipped: true}}}, d)
 	assert.Empty(t, client.AskCalls())
 }
@@ -341,8 +341,8 @@ func TestRouteCannotDecide(t *testing.T) {
 			want: Decision{CLI: "claude", Pinned: true}, argv: []string{"claude", "-p"}},
 		{name: "cli known by --model",
 			req:  &args.Request{Native: natOf("claude", "opus", "")},
-			want: Decision{CLI: "claude", Model: "claude-opus-5-5"},
-			argv: []string{"claude", "-p", "--model", "claude-opus-5-5"}},
+			want: Decision{CLI: "claude", Model: "claude-opus-5-6"},
+			argv: []string{"claude", "-p", "--model", "claude-opus-5-6"}},
 		{name: "cli known as the only one with the effort", req: &args.Request{Native: natOf("codex", "", "ultra")},
 			want: Decision{CLI: "codex", Effort: "ultra"},
 			argv: []string{"codex", "exec", "-c", `model_reasoning_effort="ultra"`}},
@@ -426,10 +426,10 @@ func TestRouteMalformedAnswers(t *testing.T) {
 	}{
 		{name: "missing stage answer", answers: map[string]classifier.Answer{}, want: classifier.ErrEmptyAnswer},
 		{name: "choice outside the criteria", answers: map[string]classifier.Answer{LevelModel: {Choice: "unknown-model",
-			Probabilities: map[string]float64{"claude-opus-5-5": 0.5, "claude-sonnet-5-5": 0.5, "claude-haiku-5-5": 0,
+			Probabilities: map[string]float64{"claude-opus-5-6": 0.5, "claude-sonnet-5-6": 0.5, "claude-haiku-5-5": 0,
 				"claude-fable-5-1": 0}}}, want: classifier.ErrInvalidAnswer},
-		{name: "missing probability", answers: map[string]classifier.Answer{LevelModel: {Choice: "claude-opus-5-5",
-			Probabilities: map[string]float64{"claude-opus-5-5": 1}}}, want: classifier.ErrInvalidAnswer},
+		{name: "missing probability", answers: map[string]classifier.Answer{LevelModel: {Choice: "claude-opus-5-6",
+			Probabilities: map[string]float64{"claude-opus-5-6": 1}}}, want: classifier.ErrInvalidAnswer},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

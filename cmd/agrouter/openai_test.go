@@ -156,7 +156,7 @@ func TestApp_OpenAIProvider(t *testing.T) {
 		e := newEnv(t)
 		e.globalConfig("[agrouter]\nclassifier_provider = openai\n")
 		f := newFakeOpenAI(t)
-		f.pick = "claude-sonnet-5-5@low"
+		f.pick = "claude-sonnet-5-6@low"
 		var stdout, stderr bytes.Buffer
 		var providers []string
 
@@ -165,9 +165,9 @@ func TestApp_OpenAIProvider(t *testing.T) {
 		require.Equal(t, 0, code, stderr.String())
 		assert.Empty(t, stderr.String())
 		assert.Equal(t, map[string]any{
-			"cli": "claude", "model": "claude-sonnet-5-5", "effort": "low",
+			"cli": "claude", "model": "claude-sonnet-5-6", "effort": "low",
 			"confidence": map[string]any{"cli": 0.9, "model": 0.9, "effort": 0.9},
-			"effective":  bothFields(sourceRouter, "claude-sonnet-5-5", "low"),
+			"effective":  bothFields(sourceRouter, "claude-sonnet-5-6", "low"),
 		}, decision(t, stdout.String()))
 		assert.Equal(t, []string{classifier.ProviderOpenAI}, providers)
 		inputs, keys, stages := f.seen()
@@ -180,7 +180,7 @@ func TestApp_OpenAIProvider(t *testing.T) {
 		e := newEnv(t)
 		e.globalConfig("[agrouter]\nclassifier_provider = openai\n[classifier.openai]\nmodel = synthetic-decider\n")
 		f := newFakeOpenAI(t)
-		f.pick = "claude-sonnet-5-5@low"
+		f.pick = "claude-sonnet-5-6@low"
 		var stdout, stderr bytes.Buffer
 		var providers []string
 
@@ -195,16 +195,16 @@ func TestApp_OpenAIProvider(t *testing.T) {
 		exe := helperCommand(t)
 		e.globalConfig("[agrouter]\nclassifier_provider = openai\n[cli.claude]\ncommand = " + exe + "\n[cli.codex]\ncommand = " + exe + "\n")
 		f := newFakeOpenAI(t)
-		f.pick = "claude-sonnet-5-5@medium"
+		f.pick = "claude-sonnet-5-6@medium"
 		var stdout, stderr bytes.Buffer
 		var providers []string
 
 		code := e.openaiApp(f, &providers, &stdout, &stderr).run([]string{"exec", "claude", "plan the migration"})
 
 		require.Equal(t, 0, code, stderr.String())
-		assert.Equal(t, map[string]any{"cli": "claude", "model": "claude-sonnet-5-5", "effort": "medium",
+		assert.Equal(t, map[string]any{"cli": "claude", "model": "claude-sonnet-5-6", "effort": "medium",
 			"confidence": map[string]any{"model": 0.9, "effort": 0.9},
-			"effective":  bothFields(sourceRouter, "claude-sonnet-5-5", "medium")}, selectionLog(t, stderr.String()))
+			"effective":  bothFields(sourceRouter, "claude-sonnet-5-6", "medium")}, selectionLog(t, stderr.String()))
 		_, _, stages := f.seen()
 		assert.Equal(t, []string{"model", "effort"}, stages, "exec fixes the cli stage")
 	})
@@ -214,7 +214,7 @@ func TestApp_OpenAIProvider(t *testing.T) {
 		e.globalConfig("[agrouter]\nclassifier_provider = openai\n")
 		require.NoError(t, os.WriteFile(filepath.Join(e.workDir, "project.md"), []byte("DOC TEXT\n"), 0o600))
 		f := newFakeOpenAI(t)
-		f.pick = "claude-sonnet-5-5@low"
+		f.pick = "claude-sonnet-5-6@low"
 		f.level = "8"
 		var stdout, stderr bytes.Buffer
 		var providers []string
@@ -224,7 +224,7 @@ func TestApp_OpenAIProvider(t *testing.T) {
 		require.Equal(t, 0, code, stderr.String())
 		d := decision(t, stdout.String())
 		assert.Equal(t, "8.0/10", d["project_complexity"], "the score answer was decoded from OpenAI's shape")
-		assert.Equal(t, "claude-sonnet-5-5", d["model"])
+		assert.Equal(t, "claude-sonnet-5-6", d["model"])
 		inputs, _, _ := f.seen()
 		require.NotEmpty(t, inputs)
 		assert.JSONEq(t, `{"docs":["DOC TEXT\n"]}`, inputs[0], "the docs are the first request's input")
@@ -233,7 +233,7 @@ func TestApp_OpenAIProvider(t *testing.T) {
 
 	t.Run("no classifier_provider selects the default, TypeSafe", func(t *testing.T) {
 		e := newEnv(t)
-		e.jev.pick = "claude-sonnet-5-5@low"
+		e.jev.pick = "claude-sonnet-5-6@low"
 		var stdout, stderr bytes.Buffer
 		a := e.app(nil, &stdout, &stderr, runner.Runner{})
 		var providers []string
@@ -253,12 +253,12 @@ func TestApp_OpenAIProvider(t *testing.T) {
 	t.Run("an unselected provider's section is not enforced", func(t *testing.T) {
 		e := newEnv(t)
 		e.globalConfig("[classifier.openai]\nurl =\n")
-		e.jev.pick = "claude-sonnet-5-5@low"
+		e.jev.pick = "claude-sonnet-5-6@low"
 
 		r := e.run([]string{"fix the typo in README"}, nil)
 
 		require.Equal(t, 0, r.code, r.stderr)
-		assert.Equal(t, "claude-sonnet-5-5", decision(t, r.stdout)["model"])
+		assert.Equal(t, "claude-sonnet-5-6", decision(t, r.stdout)["model"])
 	})
 }
 

@@ -2,13 +2,13 @@
   "description": "a ralphex task-iteration prompt (prompt on stdin, as ralphex sends it)",
   "stdin_file": "ralphex-task.txt",
   "acceptable": [
-    "claude-sonnet-5-5@medium",
-    "claude-sonnet-5-5@high",
-    "claude-opus-5-5@low",
-    "claude-opus-5-5@medium",
+    "claude-sonnet-5-6@medium",
+    "claude-sonnet-5-6@high",
+    "claude-opus-5-6@low",
+    "claude-opus-5-6@medium",
     "gpt-6.2-sol@medium",
     "gpt-6.2-sol@high",
-    "claude-opus-5-5@high",
+    "claude-opus-5-6@high",
     "gpt-6.2-sol@xhigh"
   ]
 }

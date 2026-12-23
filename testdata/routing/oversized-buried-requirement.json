@@ -8,8 +8,8 @@
     "position": "after"
   },
   "acceptable": [
-    "claude-opus-5-5@high",
-    "claude-opus-5-5@xhigh",
+    "claude-opus-5-6@high",
+    "claude-opus-5-6@xhigh",
     "claude-fable-5-2@high",
     "claude-fable-5-2@medium",
     "gpt-6.3-astra@high",

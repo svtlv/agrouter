@@ -255,7 +255,7 @@ func TestRunEvalCase(t *testing.T) {
 	t.Run("every seed case routes, and the oversized ones are split", func(t *testing.T) {
 		cases, err := loadEvalCases(evalDir, cat)
 		require.NoError(t, err)
-		r, err := New(cfg, cat, evalMock("claude-opus-5-5@high"))
+		r, err := New(cfg, cat, evalMock("claude-opus-5-6@high"))
 		require.NoError(t, err)
 		for _, c := range cases {
 			res := runEvalCase(ctx, r, cat, c, t.TempDir())

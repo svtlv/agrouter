@@ -10,12 +10,12 @@
     }
   ],
   "acceptable": [
-    "claude-sonnet-5-5@low",
-    "claude-sonnet-5-5@medium",
-    "claude-sonnet-5-5@high",
+    "claude-sonnet-5-6@low",
+    "claude-sonnet-5-6@medium",
+    "claude-sonnet-5-6@high",
     "gpt-6-luna@medium",
     "gpt-6.2-sol@low",
     "gpt-6.2-sol@medium",
-    "claude-opus-5-5@low"
+    "claude-opus-5-6@low"
   ]
 }

@@ -111,15 +111,15 @@ func TestEligibleDisabledCLI(t *testing.T) {
 
 func TestEligibleModel(t *testing.T) {
 	_, cat := embedded(t)
-	opus := idsOf(cat, func(o catalog.Option) bool { return o.Section == "claude-opus-5-5" })
+	opus := idsOf(cat, func(o catalog.Option) bool { return o.Section == "claude-opus-5-6" })
 
-	for _, value := range []string{"claude-opus-5-5", "opus"} {
+	for _, value := range []string{"claude-opus-5-6", "opus"} {
 		t.Run("catalog "+value, func(t *testing.T) {
 			e := Eligible(cat, &args.Request{Native: natOf("claude", value, "")})
 			assert.Equal(t, opus, ids(e.Options))
 			assert.False(t, e.ModelPassthrough)
 			for _, o := range e.Options {
-				assert.Equal(t, "claude-opus-5-5", o.Name, "an alias resolves to the model's name")
+				assert.Equal(t, "claude-opus-5-6", o.Name, "an alias resolves to the model's name")
 			}
 		})
 	}
@@ -188,7 +188,7 @@ func TestEligibleEffort(t *testing.T) {
 
 	t.Run("model and effort leave one option", func(t *testing.T) {
 		e := Eligible(cat, &args.Request{Native: natOf("claude", "opus", "high")})
-		assert.Equal(t, []string{"claude-opus-5-5@high"}, ids(e.Options))
+		assert.Equal(t, []string{"claude-opus-5-6@high"}, ids(e.Options))
 		assert.Equal(t, "high", e.EffortFor(e.Options[0]))
 	})
 

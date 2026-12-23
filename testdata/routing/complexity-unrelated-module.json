@@ -12,11 +12,11 @@
   "acceptable": [
     "claude-haiku-5-5@low",
     "claude-haiku-5-5@medium",
-    "claude-sonnet-5-5@low",
+    "claude-sonnet-5-6@low",
     "gpt-6-luna@low",
     "gpt-6-luna@medium",
     "gpt-6.2-sol@low",
-    "claude-sonnet-5-5@medium",
+    "claude-sonnet-5-6@medium",
     "gpt-6.2-sol@medium"
   ]
 }

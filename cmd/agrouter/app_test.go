@@ -445,8 +445,8 @@ func TestApp_RalphexClaudeMode(t *testing.T) {
 		r := e.run(slices.Concat([]string{"exec", "claude", "--"}, fixed, native), strings.NewReader(task))
 
 		require.Equal(t, 0, r.code, r.stderr)
-		assert.Equal(t, map[string]any{"cli": "claude", "model": "claude-opus-5-5", "effort": "high",
-			"effective": bothFields(sourceNative, "claude-opus-5-5", "high")}, selectionLog(t, r.stderr))
+		assert.Equal(t, map[string]any{"cli": "claude", "model": "claude-opus-5-6", "effort": "high",
+			"effective": bothFields(sourceNative, "claude-opus-5-6", "high")}, selectionLog(t, r.stderr))
 		assert.Empty(t, r.stdout)
 		argv, stdin, _ := e.child()
 		assert.Equal(t, slices.Concat([]string{"-p"}, fixed, native), argv, "the native selection is not generated again")
@@ -457,14 +457,14 @@ func TestApp_RalphexClaudeMode(t *testing.T) {
 	t.Run("Jev chooses", func(t *testing.T) {
 		e := newEnv(t)
 		e.fakeCommands()
-		e.jev.pick = "claude-sonnet-5-5@medium"
+		e.jev.pick = "claude-sonnet-5-6@medium"
 		r := e.run(slices.Concat([]string{"exec", "claude", "--"}, native), strings.NewReader(task))
 
 		require.Equal(t, 0, r.code, r.stderr)
-		assert.Equal(t, map[string]any{"cli": "claude", "model": "claude-sonnet-5-5", "effort": "medium", "confidence": map[string]any{"model": 0.9, "effort": 0.9},
-			"effective": bothFields(sourceRouter, "claude-sonnet-5-5", "medium")}, selectionLog(t, r.stderr))
+		assert.Equal(t, map[string]any{"cli": "claude", "model": "claude-sonnet-5-6", "effort": "medium", "confidence": map[string]any{"model": 0.9, "effort": 0.9},
+			"effective": bothFields(sourceRouter, "claude-sonnet-5-6", "medium")}, selectionLog(t, r.stderr))
 		argv, stdin, environ := e.child()
-		assert.Equal(t, slices.Concat([]string{"-p", "--model", "claude-sonnet-5-5", "--effort", "medium"}, native), argv)
+		assert.Equal(t, slices.Concat([]string{"-p", "--model", "claude-sonnet-5-6", "--effort", "medium"}, native), argv)
 		assert.Equal(t, task, string(stdin), "stdin replayed byte for byte, the prompt never in argv")
 		assert.Equal(t, repeated(`{"prompt":"implement task 3\nof the plan\n"}`, 2), e.jev.requests())
 		assert.Equal(t, []string{"model", "effort"}, e.jev.asked(), "exec fixes the cli stage")
@@ -526,15 +526,15 @@ func TestApp_RalphexCodexMode(t *testing.T) {
 func TestApp_Decision(t *testing.T) {
 	t.Run("prompt only", func(t *testing.T) {
 		e := newEnv(t)
-		e.jev.pick = "claude-sonnet-5-5@low"
+		e.jev.pick = "claude-sonnet-5-6@low"
 		r := e.run([]string{"fix the typo in README"}, nil)
 
 		require.Equal(t, 0, r.code, r.stderr)
 		assert.Empty(t, r.stderr)
 		assert.Equal(t, map[string]any{
-			"cli": "claude", "model": "claude-sonnet-5-5", "effort": "low",
+			"cli": "claude", "model": "claude-sonnet-5-6", "effort": "low",
 			"confidence": map[string]any{"cli": 0.9, "model": 0.9, "effort": 0.9},
-			"effective":  bothFields(sourceRouter, "claude-sonnet-5-5", "low"),
+			"effective":  bothFields(sourceRouter, "claude-sonnet-5-6", "low"),
 		}, decision(t, r.stdout))
 		assert.Equal(t, repeated(`{"prompt":"fix the typo in README"}`, 3), e.jev.requests())
 		assert.Equal(t, []string{"cli", "model", "effort"}, e.jev.asked())
@@ -543,7 +543,7 @@ func TestApp_Decision(t *testing.T) {
 	t.Run("mentioned file sent to Jev", func(t *testing.T) {
 		e := newEnv(t)
 		require.NoError(t, os.WriteFile(filepath.Join(e.workDir, "notes.md"), []byte("use opus\n"), 0o600))
-		e.jev.pick = "claude-sonnet-5-5@low"
+		e.jev.pick = "claude-sonnet-5-6@low"
 		r := e.run([]string{"summarize notes.md"}, nil)
 
 		require.Equal(t, 0, r.code, r.stderr)
@@ -593,19 +593,19 @@ func TestApp_Decision(t *testing.T) {
 	t.Run("native tokens never reach the Jev state", func(t *testing.T) {
 		e := newEnv(t)
 		e.fakeCommands()
-		e.jev.pick = "claude-opus-5-5@high"
+		e.jev.pick = "claude-opus-5-6@high"
 		r := e.run([]string{"exec", "claude", "--verbose", "plan the migration", "--", "--add-dir", "RAWTOKEN"},
 			strings.NewReader("details on stdin"))
 
 		require.Equal(t, 0, r.code, r.stderr)
 		assert.Equal(t, repeated(`{"prompt":"plan the migration\n\ndetails on stdin"}`, 2), e.jev.requests())
 		argv, _, _ := e.child()
-		assert.Equal(t, []string{"-p", "--model", "claude-opus-5-5", "--effort", "high", "--add-dir", "RAWTOKEN", "--", "plan the migration"}, argv)
+		assert.Equal(t, []string{"-p", "--model", "claude-opus-5-6", "--effort", "high", "--add-dir", "RAWTOKEN", "--", "plan the migration"}, argv)
 	})
 
 	t.Run("html characters are not escaped", func(t *testing.T) {
 		e := newEnv(t)
-		e.jev.pick = "claude-sonnet-5-5@low"
+		e.jev.pick = "claude-sonnet-5-6@low"
 		r := e.run([]string{"--verbose", "a <b> & c"}, nil)
 
 		require.Equal(t, 0, r.code, r.stderr)
@@ -638,7 +638,7 @@ func TestApp_LongContext(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			e := newEnv(t)
-			e.jev.pick = "claude-sonnet-5-5@low"
+			e.jev.pick = "claude-sonnet-5-6@low"
 			if tt.config != "" {
 				e.globalConfig(tt.config)
 			}
@@ -675,7 +675,7 @@ func TestApp_ClassifierAPIKeyPrecedence(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEnv(t)
-			e.jev.pick = "claude-sonnet-5-5@low"
+			e.jev.pick = "claude-sonnet-5-6@low"
 			t.Setenv(config.EnvAPIKey, tc.env)
 			t.Setenv(envDebug, "1")
 			if tc.global != "" {
@@ -707,7 +707,7 @@ func TestApp_ClassifierAPIKeyPrecedence(t *testing.T) {
 // TestApp_ClassifierURL pins that the configured url, not a built-in endpoint, reaches the client.
 func TestApp_ClassifierURL(t *testing.T) {
 	e := newEnv(t)
-	e.jev.pick = "claude-sonnet-5-5@low"
+	e.jev.pick = "claude-sonnet-5-6@low"
 	e.globalConfig("[classifier.typesafe]\nurl = https://classifier.example.test/v1/route\n")
 	var stdout, stderr bytes.Buffer
 	a := e.app(nil, &stdout, &stderr, runner.Runner{})
@@ -737,7 +737,7 @@ func TestApp_ClassifierAPIKeyEnvName(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEnv(t)
-			e.jev.pick = "claude-sonnet-5-5@low"
+			e.jev.pick = "claude-sonnet-5-6@low"
 			t.Setenv(config.EnvAPIKey, "")
 			t.Setenv(tc.env, "env-key")
 			var stdout, stderr bytes.Buffer
@@ -918,7 +918,7 @@ func TestApp_Errors(t *testing.T) {
 
 	t.Run("unknown --cli is a warning", func(t *testing.T) {
 		e := newEnv(t)
-		e.jev.pick = "claude-sonnet-5-5@low"
+		e.jev.pick = "claude-sonnet-5-6@low"
 		r := e.run([]string{"--verbose", "--cli=nope", "fix it"}, nil)
 
 		require.Equal(t, 0, r.code, r.stderr)
@@ -1352,8 +1352,8 @@ func TestApp_Exec(t *testing.T) {
 
 		assert.Equal(t, 7, r.code)
 		assert.Empty(t, r.stdout)
-		assert.Equal(t, map[string]any{"cli": "claude", "model": "claude-opus-5-5", "effort": "low",
-			"effective": bothFields(sourceNative, "claude-opus-5-5", "low")},
+		assert.Equal(t, map[string]any{"cli": "claude", "model": "claude-opus-5-6", "effort": "low",
+			"effective": bothFields(sourceNative, "claude-opus-5-6", "low")},
 			selectionLog(t, r.stderr))
 		argv, stdin, _ := e.child()
 		assert.Equal(t, []string{"-p", "--model", "opus", "--effort", "low", "--", "fix it"}, argv)
@@ -1377,7 +1377,7 @@ func TestApp_Exec(t *testing.T) {
 	t.Run("large stdin is routed in chunks and reaches the child whole", func(t *testing.T) {
 		e := newEnv(t)
 		e.fakeCommands()
-		e.jev.pick = "claude-sonnet-5-5@low"
+		e.jev.pick = "claude-sonnet-5-6@low"
 		input := strings.Repeat("line of a long ralphex prompt\n", 100_000) // 3 MB, no capture limit
 		r := e.run([]string{"exec", "claude"}, strings.NewReader(input))
 
@@ -1392,7 +1392,7 @@ func TestApp_Exec(t *testing.T) {
 		assert.InDelta(t, 0.9, confidence["effort"], 1e-9)
 		assert.NotContains(t, confidence, "cli", "exec fixes the cli stage")
 		assert.NotContains(t, confidence, "project_complexity", "no document answers were recorded")
-		assert.Subset(t, log, map[string]any{"cli": "claude", "model": "claude-sonnet-5-5", "effort": "low", "confidence": confidence})
+		assert.Subset(t, log, map[string]any{"cli": "claude", "model": "claude-sonnet-5-6", "effort": "low", "confidence": confidence})
 	})
 }
 
