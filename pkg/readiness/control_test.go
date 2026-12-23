@@ -290,8 +290,11 @@ func TestControl_NoReadableWindow(t *testing.T) {
 		{"limits empty", `"limits":[],`},
 		{"limits absent", ``},
 		{"limits null", `"limits":null,`},
-		{"unmapped kind only", `"limits":[{"kind":"other","group":"x","utilization":50}],`},
-		{"scoped entry with no label", `"limits":[{"kind":"weekly_scoped","utilization":50,"display_name":"  "}],`},
+		{"unmapped kind only", `"limits":[{"kind":"other","group":"x","percent":50}],`},
+		{"scoped entry with no label", `"limits":[{"kind":"weekly_scoped","percent":50,"scope":{"model":{"display_name":"  "}}}],`},
+		{"scoped entry with a null scope", `"limits":[{"kind":"weekly_scoped","percent":50,"scope":null}],`},
+		{"label outside the scope object", `"limits":[{"kind":"weekly_scoped","percent":50,"display_name":"M-1"}],`},
+		{"value under another name", `"limits":[{"kind":"weekly_all","utilization":50}],`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -312,7 +315,7 @@ func TestControl_LimitsMerge(t *testing.T) {
 	scoped := func(name string, u int) string {
 		return `{"display_name":"` + name + `","utilization":` + strconv.Itoa(u) + `}`
 	}
-	weekly := func(u int) string { return `{"kind":"weekly_all","utilization":` + strconv.Itoa(u) + `}` }
+	weekly := func(u int) string { return `{"kind":"weekly_all","percent":` + strconv.Itoa(u) + `}` }
 	wantScoped := func(status Status, reason string, names ...string) Evidence {
 		return Evidence{Dimension: DimensionQuota, Status: status, Reason: reason, Check: "usage",
 			Scope: Scope{Models: names}, Window: WindowWeekly, ObservedAt: observed}
@@ -323,26 +326,26 @@ func TestControl_LimitsMerge(t *testing.T) {
 		want  []Evidence // the quota evidence after the two fixed windows
 	}{
 		{"case-different label agrees: one entry",
-			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","utilization":40,"display_name":" m-1 "}]}`,
+			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","percent":40,"scope":{"model":{"display_name":" m-1 "}}}]}`,
 			[]Evidence{wantScoped(StatusAvailable, "", "M-1")}},
 		{"case-different label conflicts",
-			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","utilization":100,"display_name":"m-1"}]}`,
+			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","percent":100,"scope":{"model":{"display_name":"m-1"}}}]}`,
 			[]Evidence{wantScoped(StatusUnknown, ReasonEvidenceInvalid, "M-1")}},
 		{"other label fills beside a non-empty model_scoped",
-			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","utilization":100,"display_name":"M-2"}]}`,
+			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","percent":100,"scope":{"model":{"display_name":"M-2"}}}]}`,
 			[]Evidence{wantScoped(StatusAvailable, "", "M-1"), wantScoped(StatusUnavailable, ReasonQuotaExhausted, "M-2")}},
-		{"entry with no utilization fills unknown",
-			`{` + fixed + `,"limits":[{"kind":"weekly_scoped","display_name":"M-2"}]}`,
+		{"entry with no percent fills unknown",
+			`{` + fixed + `,"limits":[{"kind":"weekly_scoped","scope":{"model":{"display_name":"M-2"}}}]}`,
 			[]Evidence{wantScoped(StatusUnknown, ReasonNotReported, "M-2")}},
-		{"entry with no utilization does not cross-check",
-			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","display_name":"M-1"}]}`,
+		{"entry with no percent does not cross-check",
+			`{` + fixed + `,"model_scoped":[` + scoped("M-1", 30) + `],"limits":[{"kind":"weekly_scoped","scope":{"model":{"display_name":"M-1"}}}]}`,
 			[]Evidence{wantScoped(StatusAvailable, "", "M-1")}},
 		{"two entries for one scope conflict",
-			`{` + fixed + `,"limits":[{"kind":"weekly_scoped","utilization":10,"display_name":"M-2"},` +
-				`{"kind":"weekly_scoped","utilization":100,"display_name":"m-2"}]}`,
+			`{` + fixed + `,"limits":[{"kind":"weekly_scoped","percent":10,"scope":{"model":{"display_name":"M-2"}}},` +
+				`{"kind":"weekly_scoped","percent":100,"scope":{"model":{"display_name":"m-2"}}}]}`,
 			[]Evidence{wantScoped(StatusUnknown, ReasonEvidenceInvalid, "M-2")}},
 		{"scoped entry with no label is ignored",
-			`{` + fixed + `,"limits":[{"kind":"weekly_scoped","utilization":100,"display_name":" "}]}`, nil},
+			`{` + fixed + `,"limits":[{"kind":"weekly_scoped","percent":100,"scope":{"model":{"display_name":" "}}}]}`, nil},
 		{"two weekly entries agree", `{` + fixed + `,"limits":[` + weekly(20) + `,` + weekly(30) + `]}`, nil},
 	}
 	for _, tt := range tests {
@@ -382,11 +385,11 @@ func TestControl_LimitsMerge(t *testing.T) {
 	// limits is an assumed shape: an entry that does not fit is dropped, it never fails a reply
 	t.Run("a limits entry that does not fit is ignored", func(t *testing.T) {
 		for name, limits := range map[string]string{
-			"negative utilization":          `[` + weekly(-1) + `]`,
-			"utilization of the wrong type": `[{"kind":"weekly_all","utilization":"high"}]`,
-			"unmapped kind with odd fields": `[{"kind":"future_kind","utilization":"odd"}]`,
+			"negative percent":              `[` + weekly(-1) + `]`,
+			"percent of the wrong type":     `[{"kind":"weekly_all","percent":"high"}]`,
+			"unmapped kind with odd fields": `[{"kind":"future_kind","percent":"odd"}]`,
 			"non-object element":            `[1,"x"]`,
-			"limits is not an array":        `{"kind":"weekly_all","utilization":100}`,
+			"limits is not an array":        `{"kind":"weekly_all","percent":100}`,
 		} {
 			t.Run(name, func(t *testing.T) {
 				r, _ := controlRunPath(t, usageFixture(t, `{`+fixed+`,"limits":`+limits+`}`), "", nil)
@@ -445,8 +448,8 @@ func TestControl_LimitsMerge(t *testing.T) {
 			})
 		}
 		for name, limits := range map[string]string{
-			"value first":  `{"kind":"weekly_scoped","display_name":"M-2","utilization":100},{"kind":"weekly_scoped","display_name":"m-2"}`,
-			"value second": `{"kind":"weekly_scoped","display_name":"M-2"},{"kind":"weekly_scoped","display_name":"m-2","utilization":100}`,
+			"value first":  `{"kind":"weekly_scoped","scope":{"model":{"display_name":"M-2"}},"percent":100},{"kind":"weekly_scoped","scope":{"model":{"display_name":"m-2"}}}`,
+			"value second": `{"kind":"weekly_scoped","scope":{"model":{"display_name":"M-2"}}},{"kind":"weekly_scoped","scope":{"model":{"display_name":"m-2"}},"percent":100}`,
 		} {
 			t.Run("scoped "+name, func(t *testing.T) {
 				r, _ := controlRunPath(t, usageFixture(t, `{`+fixed+`,"limits":[`+limits+`]}`), "", nil)
@@ -463,12 +466,17 @@ func TestControl_MeasuredShapes(t *testing.T) {
 	notApplicable := Evidence{Dimension: DimensionQuota, Status: StatusNotApplicable, Check: "usage",
 		Window: WindowFiveHour, ObservedAt: observed}
 	t.Run("max_shape", func(t *testing.T) {
+		// the fixed windows and limits agree, so each window counts once
 		r, _ := controlRun(t, "max_shape", "", nil)
 		quota := evidenceOf(r, DimensionQuota)
-		require.Len(t, quota, 2)
+		require.Len(t, quota, 3)
 		assert.Equal(t, notApplicable, quota[0])
 		assert.Equal(t, StatusAvailable, quota[1].Status)
 		assert.Equal(t, WindowWeekly, quota[1].Window)
+		assert.Empty(t, quota[1].Scope.Models)
+		assert.Equal(t, StatusAvailable, quota[2].Status)
+		assert.Equal(t, WindowWeekly, quota[2].Window)
+		assert.Equal(t, []string{"M-9"}, quota[2].Scope.Models)
 	})
 
 	t.Run("limits_unmapped_kind", func(t *testing.T) {

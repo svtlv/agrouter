@@ -263,7 +263,7 @@ type rateLimits struct {
 	SevenDay    *usageWindow    `json:"seven_day"`
 	ModelScoped []scopedWindow  `json:"model_scoped"`
 	ExtraUsage  *extraUsage     `json:"extra_usage"`
-	Limits      json.RawMessage `json:"limits"` // an assumed shape, decoded leniently by mapLimits
+	Limits      json.RawMessage `json:"limits"` // decoded leniently by mapLimits
 }
 
 type usageWindow struct {
@@ -278,15 +278,30 @@ type scopedWindow struct {
 	ResetsAt    *string  `json:"resets_at"`
 }
 
-// limitEntry is one entry of the reply's limits array. Only kind and group were measured; the other
-// fields are an assumption (a scoped entry carries a display_name label, every entry a utilization and
-// a resets_at). Every other key is ignored.
+// limitEntry is one entry of the reply's limits array, as measured on a real reply: kind, group, the
+// percent used, resets_at and, for a scoped entry, the model label in scope.model.display_name. Every
+// other key is ignored.
 type limitEntry struct {
-	Kind        string   `json:"kind"`
-	Group       string   `json:"group"`
-	Utilization *float64 `json:"utilization"`
-	ResetsAt    *string  `json:"resets_at"`
-	DisplayName string   `json:"display_name"`
+	Kind     string      `json:"kind"`
+	Group    string      `json:"group"`
+	Percent  *float64    `json:"percent"`
+	ResetsAt *string     `json:"resets_at"`
+	Scope    *limitScope `json:"scope"`
+}
+
+// limitScope is the scope object of a scoped limits entry; only the model label is read.
+type limitScope struct {
+	Model *struct {
+		DisplayName string `json:"display_name"`
+	} `json:"model"`
+}
+
+// label returns the model label of a scoped entry, or "" when the entry has none.
+func (l limitEntry) label() string {
+	if l.Scope == nil || l.Scope.Model == nil {
+		return ""
+	}
+	return strings.TrimSpace(l.Scope.Model.DisplayName)
 }
 
 // limits kinds that map to a window; every other kind is ignored.
@@ -434,8 +449,8 @@ type limitSet struct {
 }
 
 // mapLimits maps the limits entries that carry a measured kind. Other kinds, a scoped entry with no
-// label, an entry that does not decode and an entry with a negative utilization are dropped before any
-// evidence is built, so they can never change a verdict. The shape of limits is an assumption, so a
+// label, an entry that does not decode and an entry with a negative percent are dropped before any
+// evidence is built, so they can never change a verdict. limits is only a second source, so a
 // limits value that is not an array is ignored too: only the fixed windows can make a reply malformed.
 // Two entries for one window or scope are merged by the same status comparison as a fixed window.
 func mapLimits(data json.RawMessage, quota func(Status, string) Evidence, overage bool) limitSet {
@@ -449,16 +464,16 @@ func mapLimits(data json.RawMessage, quota func(Status, string) Evidence, overag
 		if json.Unmarshal(r, &l) != nil || (l.Kind != limitKindWeekly && l.Kind != limitKindWeeklyScoped) {
 			continue
 		}
-		m := mappedLimit{evidence: quota(StatusUnknown, ReasonNotReported), hasValue: l.Utilization != nil}
+		m := mappedLimit{evidence: quota(StatusUnknown, ReasonNotReported), hasValue: l.Percent != nil}
 		m.evidence.Window = WindowWeekly
 		if l.Kind == limitKindWeeklyScoped {
-			m.label = strings.TrimSpace(l.DisplayName)
+			m.label = l.label()
 			if m.label == "" {
 				continue
 			}
 			m.evidence.Scope = Scope{Models: []string{m.label}}
 		}
-		if m.evidence.fromWindow(l.Utilization, l.ResetsAt, false, overage) != nil {
+		if m.evidence.fromWindow(l.Percent, l.ResetsAt, false, overage) != nil {
 			continue
 		}
 		set.add(m)

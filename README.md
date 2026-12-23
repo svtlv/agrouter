@@ -688,7 +688,7 @@ printf '%s\n' \
 
 Each request gets one `control_response` line with the same `request_id`; the second holds the subscription windows.
 
-How agrouter reads that reply. Only one shape was measured: a Max plan reply with `five_hour` null, `seven_day` set and a `limits` array. agrouter makes no claim about other plans. Every rule below applies to the reply fields, not to a plan name. Each case has its effect under `unknown = allow` and under `unknown = block`:
+How agrouter reads that reply. The rules come from measured Max plan replies (`max` and `max_20x` tiers): `five_hour` null, `seven_day` set, `model_scoped` and a `limits` array. agrouter makes no claim about other plans. Every rule below applies to the reply fields, not to a plan name. Each case has its effect under `unknown = allow` and under `unknown = block`:
 
 | Reply | Result | `unknown = allow` | `unknown = block` |
 |---|---|---|---|
@@ -699,7 +699,7 @@ How agrouter reads that reply. Only one shape was measured: a Max plan reply wit
 | no readable window (both fixed windows null or absent and no mapped `limits` entry, or `rate_limits` null) | unknown, reason `not_reported` | one warning, the run continues | exit `2`, `availability unverified` |
 | both fixed windows null and only `limits` gives the weekly window | the weekly window comes from `limits`; the five-hour window stays unknown, reason `not_reported` | one warning, the run continues | exit `2`, `availability unverified` |
 
-**Note:** the fixed windows (`five_hour`, `seven_day`, `model_scoped`) are the main source. `limits` only fills a gap or cross-checks a window; it never counts a window twice. agrouter assumes each `limits` entry has `kind`, `group`, `utilization`, `resets_at` and, for scoped entries, `display_name`. Only `kind` and `group` were measured. An entry with no `utilization` is an unknown for its window. An entry that does not fit this shape, or a `limits` value that is not an array, is ignored. A used-up window blocks when both sources agree, or when `limits` is the only source for it; when the sources disagree, the window is unknown. A reply missing the `rate_limits_available`, `subscription_type` or `rate_limits` key is `probe_malformed`, not `not_reported`.
+**Note:** the fixed windows (`five_hour`, `seven_day`, `model_scoped`) are the main source. `limits` only fills a gap or cross-checks a window; it never counts a window twice. agrouter reads `kind`, `percent` and `resets_at` of each `limits` entry and, for a scoped entry, the model label in `scope.model.display_name`; these were measured. An entry with no `percent` is an unknown for its window. An entry that does not fit this shape, or a `limits` value that is not an array, is ignored. A used-up window blocks when both sources agree, or when `limits` is the only source for it; when the sources disagree, the window is unknown. A reply missing the `rate_limits_available`, `subscription_type` or `rate_limits` key is `probe_malformed`, not `not_reported`.
 
 ### Migrating from mapped arguments
 
